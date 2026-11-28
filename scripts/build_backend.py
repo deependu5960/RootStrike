@@ -23,7 +23,17 @@ def main() -> None:
         "--hidden-import", "uvicorn.protocols.http.auto", "--hidden-import", "uvicorn.lifespan.on",
         str(BACKEND / "rootstrike" / "desktop.py"),
     ]
-    subprocess.run(command, cwd=ROOT, check=True)
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    if result.stdout:
+        print(result.stdout, end="")
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr)
+    if result.returncode:
+        detail = (result.stdout + "\n" + result.stderr)[-6000:]
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            escaped = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::error file=scripts/build_backend.py,line=1,title=PyInstaller failed::{escaped}")
+        raise SystemExit(result.returncode)
     if not OUTPUT.is_file():
         raise SystemExit(f"PyInstaller did not create the backend executable: {OUTPUT}")
     OUTPUT.chmod(OUTPUT.stat().st_mode | 0o111)
