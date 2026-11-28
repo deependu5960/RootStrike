@@ -61,10 +61,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source_deb="$(find src-tauri/target/release/bundle/deb -maxdepth 1 -type f -name '*.deb' -print -quit)"
-          test -n "$source_deb"
-          artifact="src-tauri/target/release/bundle/deb/ROOTSTRIKE_0.1.0_amd64.deb"
-          cp "$source_deb" "$artifact"
+          bundle_dir="src-tauri/target/release/bundle/deb"
+          source_deb="$(find "$bundle_dir" -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          if [ -z "$source_deb" ]; then
+            listing="$(find src-tauri/target/release/bundle -maxdepth 3 -type f 2>/dev/null | tr '\n' ',')"
+            echo "::error title=Debian package not found::Bundle outputs: ${listing:-none}"
+            exit 1
+          fi
+          artifact="$bundle_dir/ROOTSTRIKE_0.1.0_amd64.deb"
+          if [ "$source_deb" != "$artifact" ]; then cp "$source_deb" "$artifact"; fi
           sha256sum "$artifact" | tee "$artifact.sha256"
 
       - name: Upload Debian package artifact
