@@ -33,18 +33,18 @@ Updated 2026-11-29.
 - Settings Apply persists and closes the dialog on success; failed saves leave the dialog open. Provider and model selection use dropdowns; blank key fields preserve a key only when the selected provider is unchanged. Legacy generic endpoint keys are not reused for a provider.
 - Backend tests: **26 passed** after the UI/provider changes, including FastAPI endpoint tests (run outside the sandbox because its Windows socket pair is restricted). Next.js production build: **passed**.
 - All four installed LangChain integrations were constructed locally with dummy keys to check provider-specific initialization. No request was sent to an external model; credentialed provider behavior still needs the user's API key and a live check.
-- LangChain dependencies and PyInstaller collection rules are included in the Linux packaging workflow. The earlier Actions `.deb` artifact above predates these changes; a fresh Linux Actions run is needed to verify the expanded packaged backend.
-- The updated PyInstaller backend executable built on Windows successfully (38,001,606 bytes); a Windows-frozen launch was not part of this check. Linux `.deb` packaging for these changes must be verified on the Ubuntu Actions runner.
+- LangChain dependencies and PyInstaller collection rules are included in the Linux packaging workflow; Actions run `46178444608` verified the expanded package.
+- The updated PyInstaller backend executable built on Windows successfully (38,001,606 bytes); a Windows-frozen launch was not part of this check.
 
 ## Linux build and delivery
 
-This development host is Windows, so a Linux PyInstaller binary or Debian package cannot be built locally. GitHub Actions run [46163757833](https://github.com/deependu5960/RootStrike/actions/runs/46163757833) completed successfully: backend tests, Linux PyInstaller executable, Next export, Tauri Debian bundle, package naming, and artifact upload all passed. It uploaded artifact `ROOTSTRIKE_0.1.0_amd64` (40,901,521 bytes), containing the requested `.deb` and `.sha256` file. The workflow now also publishes the package checksum in the run summary and a check annotation. The package has not been installed or launched in a Linux desktop session yet. The official Tauri Linux dependency list is at [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/); Next static export behavior is described in [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports), and PyInstaller builds platform-specific binaries on their target OS per its [platform requirements](https://pyinstaller.org/en/latest/requirements.html).
+This development host is Windows, so a Linux PyInstaller binary or Debian package cannot be built locally. GitHub Actions run [46178444608](https://github.com/deependu5960/RootStrike/actions/runs/46178444608) for commit `85e808d` completed successfully: backend tests, Linux PyInstaller executable, Next export, Tauri Debian bundle, package naming, checksum, and artifact upload all passed. It uploaded artifact `ROOTSTRIKE_0.1.0_amd64` (66,727,260 bytes), containing the `.deb` and `.sha256` file. This run built the package but did not install it in a Linux desktop session. The official Tauri Linux dependency list is at [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/); Next static export behavior is described in [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports), and PyInstaller builds platform-specific binaries on their target OS per its [platform requirements](https://pyinstaller.org/en/latest/requirements.html).
 
 Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the **Build ROOTSTRIKE Debian package** Actions run. Local output path, if built on Linux: `src-tauri/target/release/bundle/deb/ROOTSTRIKE_0.1.0_amd64.deb`.
 
 ## Remaining limits
 
 - No actual `.deb` install/remove test has run yet; GitHub Actions is the Linux build path.
-- The FastAPI Windows dev backend and Next frontend were exercised together; the packaged Linux executable still needs confirmation from the workflow.
+- The packaged Linux executable and `.deb` build succeeded; launch confirmation for this updated package still needs a Linux desktop session.
 - Provider API calls were not tested with user credentials. API keys are currently stored in local SQLite settings.
 - Nuclei, SQLmap, FFUF, and Burp adapters are not implemented; Nmap is the only real tool adapter.
