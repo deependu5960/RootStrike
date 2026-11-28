@@ -22,12 +22,13 @@ Updated 2026-11-28.
 - Backend unit tests: **19 passed** using the local virtual environment.
 - Next.js production static export: **passed** (`frontend/out` generated).
 - Next.js + FastAPI live integration: **passed**. The test loaded the Next page, checked CORS from the development origin, routed a cybersecurity question, persisted a scan request as `awaiting_approval`, and confirmed no execution happened before approval.
+- PyInstaller executable build and launch on Windows: **passed**. The frozen backend served health/chat requests and shut down through its API. This validates the bundling entry point, but it is not a Linux binary.
 - Python compile checks: **passed**.
 - Tauri `cargo check` for the available Windows MSVC target: **passed**.
 
 ## Linux build and delivery
 
-This development host is Windows, so a Linux PyInstaller binary or Debian package cannot be built locally. The GitHub Actions workflow is configured to produce the `.deb` on Ubuntu 22.04 and expose it in the run's Artifacts section. The workflow itself has not yet been observed completing; do not consider a `.deb` available until the GitHub run succeeds. The official Tauri Linux dependency list is at [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/); Next static export behavior is described in [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports), and PyInstaller builds platform-specific binaries on their target OS per its [platform requirements](https://pyinstaller.org/en/latest/requirements.html).
+This development host is Windows, so a Linux PyInstaller binary or Debian package cannot be built locally. The first GitHub run exposed a PyInstaller output-path mismatch; the script now sets explicit dist/work/spec directories and the Windows frozen binary has been built and exercised successfully. A new Linux workflow run is required to confirm the correction and produce the `.deb`. Do not consider a Linux package available until that run succeeds. The official Tauri Linux dependency list is at [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/); Next static export behavior is described in [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports), and PyInstaller builds platform-specific binaries on their target OS per its [platform requirements](https://pyinstaller.org/en/latest/requirements.html).
 
 Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the **Build ROOTSTRIKE Debian package** Actions run. Local output path, if built on Linux: `src-tauri/target/release/bundle/deb/ROOTSTRIKE_0.1.0_amd64.deb`.
 
