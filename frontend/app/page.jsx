@@ -14,14 +14,34 @@ const api = async (path, options = {}) => {
   return data;
 };
 
+function BrandMark() {
+  return <svg viewBox="0 0 48 48" role="img" aria-label="ROOTSTRIKE mark" fill="none">
+    <path d="M24 4 41 10v12c0 10-6.8 17.7-17 22C13.8 39.7 7 32 7 22V10l17-6Z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="m28.5 9-12 15h8l-4.5 14L34 21h-8l2.5-12Z" fill="currentColor" />
+    <path d="m9 17 5-2m20 18 5-2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity=".7" />
+  </svg>;
+}
+
+function NavIcon({ name }) {
+  const paths = {
+    chat: <><path d="M5 6.5h14v10H11l-4 3v-3H5z" /><path d="M9 10h6M9 13h4" /></>,
+    tasks: <><path d="M7 4h10v16H7z" /><path d="M10 8h4M10 12h4M10 16h3" /></>,
+    tools: <><path d="M14 6a5 5 0 0 0-6.6 6.6L4 16l4 4 3.4-3.4A5 5 0 0 0 18 10l-3 3-3-3z" /></>,
+    settings: <><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" /><path d="m19 13.5 1.5 1.1-1.5 2.6-1.8-.6a7.8 7.8 0 0 1-1.7 1l-.3 1.9h-3l-.4-1.9a7.8 7.8 0 0 1-1.7-1l-1.8.6-1.5-2.6 1.5-1.1a8 8 0 0 1 0-2L5.8 10.4l1.5-2.6 1.8.6a7.8 7.8 0 0 1 1.7-1l.4-1.9h3l.3 1.9a7.8 7.8 0 0 1 1.7 1l1.8-.6 1.5 2.6-1.5 1.1a8 8 0 0 1 0 2Z" /></>,
+  };
+  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+}
+
 function Message({ item, onApprove }) {
   const isUser = item.role === "user";
   return <article className={`message ${isUser ? "user" : "assistant"} ${item.task ? "task" : ""} ${item.kind === "error" ? "error" : ""}`}>
     <div className="role">{isUser ? "YOU" : "RS"}</div>
     <div style={{ minWidth: 0, flex: 1 }}>
-      <div className="meta">{item.kind === "task" ? "ASSESSMENT" : item.kind === "error" ? "SETUP REQUIRED" : isUser ? "YOU" : "ROOTSTRIKE"}</div>
+      <div className="message-main">
+      <div className="meta">{item.kind === "task" ? "ASSESSMENT" : item.kind === "error" ? "PROVIDER NOTICE" : isUser ? "YOU" : "ROOTSTRIKE"}</div>
       <div className="body">{item.content}</div>
       {item.requires_approval && <><button className="approval" disabled={item.busy} onClick={() => onApprove(item)}>{item.busy ? "Starting local Nmap…" : "Approve scope & run Nmap"}</button><div className="meta">Execution starts only after your approval.</div></>}
+      </div>
     </div>
   </article>;
 }
@@ -96,10 +116,10 @@ export default function Home() {
   const toggleTool = async (tool, enabled) => { try { await api("/tools/enable", { method: "POST", body: JSON.stringify({ name: tool.name, enabled }) }); await loadTools(); } catch (error) { showToast(error.message); } };
 
   return <div className="app-shell">
-    <aside className="sidebar"><div className="brand"><div className="brand-mark">R</div><div><strong>ROOTSTRIKE</strong><span>OFFENSIVE SECURITY INTELLIGENCE</span></div></div>
+    <aside className="sidebar"><div className="brand"><div className="brand-mark"><BrandMark /></div><div><strong>ROOTSTRIKE</strong><span>SECURITY OPERATIONS</span></div></div>
       <button className="new-chat" onClick={newConversation}><span>＋</span> New conversation</button><div className="side-label">WORKSPACE</div>
-      {[ ["chat","◉","Intelligence chat"], ["tasks","▤","Assessments"], ["tools","⌘","Tool registry"] ].map(([id,icon,label]) => <button key={id} className={`nav-item ${view === id ? "active" : ""}`} onClick={() => { setView(id); if (id === "tasks") loadTasks(); if (id === "tools") loadTools(); }}><span>{icon}</span>{label}{id === "tasks" && <i>{tasks.length}</i>}</button>)}
-      <div className="side-bottom"><div className="connection"><b></b><span>LOCAL CONTROLLER</span><small>{status}</small></div><button className="settings-link" onClick={openSettings}>⚙ Settings</button><div className="version">ROOTSTRIKE <span>0.1.0</span></div></div>
+      {[ ["chat","Intelligence chat"], ["tasks","Assessments"], ["tools","Tool registry"] ].map(([id,label]) => <button key={id} className={`nav-item ${view === id ? "active" : ""}`} onClick={() => { setView(id); if (id === "tasks") loadTasks(); if (id === "tools") loadTools(); }}><span><NavIcon name={id} /></span>{label}{id === "tasks" && <i>{tasks.length}</i>}</button>)}
+      <div className="side-bottom"><div className="connection"><b></b><span>LOCAL CONTROLLER</span><small>{status}</small></div><button className="settings-link" onClick={openSettings}><NavIcon name="settings" />Settings</button><div className="version">ROOTSTRIKE <span>0.1.0</span></div></div>
     </aside>
     <main className="main"><header className="topbar"><div className="crumb"><span>WORKSPACE</span><em>/</em><strong>{view === "chat" ? "Intelligence chat" : view === "tasks" ? "Assessments" : "Tool registry"}</strong></div><div className="top-actions"><div className="mode-chip"><span></span> Strategic + operational</div><button className="avatar" title="Local session">RS</button></div></header>
       {view === "chat" && <section className="view chat-view"><div className="messages"><div className="messages-inner">{messages.length === 0 ? <Welcome onPrompt={send}/> : messages.map((item,index) => <Message key={index} item={item} onApprove={approve}/>)}{busy && <div className="typing-indicator"><span></span><span></span><span></span> ROOTSTRIKE is thinking</div>}<div ref={messageEnd}/></div></div><div className="composer-wrap"><div className="composer"><textarea rows="1" placeholder="Ask a question or describe an authorized assessment…" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }}/><button onClick={() => send()} disabled={busy || !prompt.trim()} aria-label="Send message">↑</button></div><div className="composer-foot"><span><i></i> Conversation is local to this device</span><span>ROOTSTRIKE can make mistakes. Verify security findings.</span></div></div></section>}

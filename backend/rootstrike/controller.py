@@ -17,6 +17,7 @@ class Controller:
         self.cancel_requested: set[int] = set()
         self.lock = threading.Lock()
         manager.refresh(db)
+        self.get_settings()  # migrate provider model IDs from prior versions
 
     def conversation(self):
         row = self.db.one("SELECT id FROM conversations ORDER BY id DESC LIMIT 1")
@@ -226,17 +227,46 @@ class Controller:
                 if model not in valid_models: raise ValueError(f"Choose an available {PROVIDERS[provider]['label']} model for the {role} role")
                 previous = self.db.setting(f"llm_{role}", {})
                 preserve_key = previous.get("provider") == provider and bool(previous.get("provider"))
-                merged = {k:v for k,v in previous.items() if k != "api_key" or preserve_key}
+                merged = {k:v for k,v in previous.items() if k != "base_url" and (k != "api_key" or preserve_key)}
                 merged.update({k:v for k,v in config.items() if k in ("provider","model","api_key")})
                 self.db.set_setting(f"llm_{role}", merged)
         self.db.set_setting("llm_mode",data["llm_mode"])
         return self.get_settings()
 
     def get_settings(self):
+        from .providers import provider_catalog
+
+        providers = provider_catalog()
+
         def clean(role):
-            cfg = self.db.setting(f"llm_{role}",{})
+            setting_key = f"llm_{role}"
+            cfg = self.db.setting(setting_key, {})
             provider = cfg.get("provider", "deepseek")
             model = cfg.get("model", "deepseek-chat") if provider == "deepseek" else cfg.get("model", "")
-            return {"provider":provider,"model":model,"configured":bool(cfg.get("provider") and cfg.get("api_key") and cfg.get("model"))}
-        from .providers import provider_catalog
-        return {"llm_mode":self.db.setting("llm_mode","single"),"strategic":clean("strategic"),"operational":clean("operational"),"providers":provider_catalog()}
+            choices = providers.get(provider, {}).get("models", [])
+
+            # Migrate retired catalog entries to the provider's recommended
+            # option so a settings refresh also repairs an obsolete selection.
+            if cfg.get("provider") and choices and model not in {item["id"] for item in choices}:
+                known_migrations = {
+                    ("gemini", "gemini-2.5-pro"): "gemini-3.1-pro-preview",
+                    ("gemini", "gemini-2.5-flash"): "gemini-3-flash-preview",
+                }
+                migrated = known_migrations.get((provider, model))
+                allowed = {item["id"] for item in choices}
+                model = migrated if migrated in allowed else choices[0]["id"]
+                cfg["model"] = model
+                self.db.set_setting(setting_key, cfg)
+
+            return {
+                "provider": provider,
+                "model": model,
+                "configured": bool(cfg.get("provider") and cfg.get("api_key") and cfg.get("model")),
+            }
+
+        return {
+            "llm_mode": self.db.setting("llm_mode", "single"),
+            "strategic": clean("strategic"),
+            "operational": clean("operational"),
+            "providers": providers,
+        }

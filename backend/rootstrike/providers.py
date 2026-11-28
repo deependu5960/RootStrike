@@ -13,7 +13,12 @@ PROVIDERS: dict[str, dict[str, Any]] = {
     },
     "gemini": {
         "label": "Google Gemini",
-        "models": [{"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash"}, {"id": "gemini-2.5-pro", "label": "Gemini 2.5 Pro"}],
+        "models": [
+            {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro Preview · recommended"},
+            {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash Preview"},
+            {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen"},
+            {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon"},
+        ],
     },
     "claude": {
         "label": "Anthropic Claude",
@@ -35,6 +40,32 @@ _PACKAGES = {
 
 class ProviderError(RuntimeError):
     """A configuration, dependency, or remote model invocation failure."""
+
+
+def _friendly_request_error(provider: str, model_id: str, error: Exception) -> str:
+    detail = str(error)
+    normalized = detail.casefold()
+
+    if provider == "openai" and (
+        "no credits remaining" in normalized
+        or "insufficient_quota" in normalized
+        or "billing_hard_limit" in normalized
+    ):
+        return (
+            "OpenAI rejected this request because the API account has no credits available. "
+            "Add API billing credits at https://platform.openai.com/settings/organization/billing/ "
+            "or choose another configured provider in ROOTSTRIKE Settings. This is an account billing limit."
+        )
+
+    if provider == "gemini" and ("not_found" in normalized or "404" in normalized):
+        suggestion = "gemini-3.1-pro-preview" if model_id == "gemini-2.5-pro" else "another model shown in Settings"
+        return (
+            f"Google Gemini no longer accepts model {model_id}. "
+            f"Choose {suggestion} in ROOTSTRIKE Settings and click Apply, then retry. "
+            f"Google's response: {detail}"
+        )
+
+    return f"{PROVIDERS[provider]['label']} request failed: {detail}"
 
 
 def provider_catalog() -> dict[str, dict[str, Any]]:
@@ -80,7 +111,7 @@ def chat(config: dict[str, Any], messages: list[dict[str, str]], timeout: int = 
         role_aliases = {"user": "human", "assistant": "ai"}
         response = model.invoke([(role_aliases.get(item["role"], item["role"]), item["content"]) for item in messages])
     except Exception as exc:
-        raise ProviderError(f"{PROVIDERS[config['provider']]['label']} request failed: {exc}") from exc
+        raise ProviderError(_friendly_request_error(config["provider"], config["model"], exc)) from exc
     content = response.content
     if isinstance(content, str):
         return content.strip()

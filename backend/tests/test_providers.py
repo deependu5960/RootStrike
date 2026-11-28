@@ -11,6 +11,9 @@ class ProviderTests(unittest.TestCase):
         for provider in catalog.values():
             self.assertTrue(provider["models"])
             self.assertTrue(all(item.get("id") and item.get("label") for item in provider["models"]))
+        gemini_ids = {item["id"] for item in catalog["gemini"]["models"]}
+        self.assertIn("gemini-3.1-pro-preview", gemini_ids)
+        self.assertNotIn("gemini-2.5-pro", gemini_ids)
 
     def test_missing_api_key_is_actionable(self):
         with self.assertRaisesRegex(ProviderError, "DeepSeek API key"):
@@ -38,6 +41,15 @@ class ProviderTests(unittest.TestCase):
             ("human", "Question"),
             ("ai", "Earlier answer"),
         ])
+
+    def test_openai_credit_exhaustion_has_clear_recovery_message(self):
+        class FakeModel:
+            def invoke(self, messages):
+                raise RuntimeError("Error code: 429 - You have no credits remaining")
+
+        with patch("rootstrike.providers._build_model", return_value=FakeModel()):
+            with self.assertRaisesRegex(ProviderError, "Add API billing credits"):
+                chat({"provider": "openai", "model": "gpt-5.1"}, [{"role": "user", "content": "Hello"}])
 
 
 if __name__ == "__main__":

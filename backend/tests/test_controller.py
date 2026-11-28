@@ -47,8 +47,15 @@ class ControllerTests(unittest.TestCase):
 
     def test_legacy_openai_compatible_key_is_not_reused_for_provider(self):
         self.db.set_setting("llm_strategic",{"api_key":"legacy-key","model":"legacy-model"})
-        result = self.controller.save_settings({"llm_mode":"single","strategic":{"provider":"gemini","model":"gemini-2.5-flash"},"operational":{}})
+        result = self.controller.save_settings({"llm_mode":"single","strategic":{"provider":"gemini","model":"gemini-3.1-pro-preview"},"operational":{}})
         self.assertFalse(result["strategic"]["configured"])
         self.assertNotIn("api_key", self.db.setting("llm_strategic"))
+
+    def test_retired_gemini_model_is_migrated_to_recommended_model(self):
+        self.db.set_setting("llm_strategic", {"provider":"gemini", "model":"gemini-2.5-pro", "api_key":"saved"})
+        settings = self.controller.get_settings()
+        self.assertEqual(settings["strategic"]["model"], "gemini-3.1-pro-preview")
+        self.assertEqual(self.db.setting("llm_strategic")["model"], "gemini-3.1-pro-preview")
+        self.assertTrue(settings["strategic"]["configured"])
 
 if __name__=="__main__": unittest.main()

@@ -31,7 +31,7 @@ Updated 2026-11-29.
 
 - Replaced the green palette with the requested dark crimson theme and responsive desktop layout; added clearer empty-chat examples, send/pending states, error styling, and provider settings as a separate component.
 - Settings Apply persists and closes the dialog on success; failed saves leave the dialog open. Provider and model selection use dropdowns; blank key fields preserve a key only when the selected provider is unchanged. Legacy generic endpoint keys are not reused for a provider.
-- Backend tests: **26 passed** after the UI/provider changes, including FastAPI endpoint tests (run outside the sandbox because its Windows socket pair is restricted). Next.js production build: **passed**.
+- Backend tests: **28 passed** after the UI/provider changes, including FastAPI endpoint tests (run outside the sandbox because its Windows socket pair is restricted). Next.js production build: **passed**.
 - All four installed LangChain integrations were constructed locally with dummy keys to check provider-specific initialization. No request was sent to an external model; credentialed provider behavior still needs the user's API key and a live check.
 - LangChain dependencies and PyInstaller collection rules are included in the Linux packaging workflow; Actions run `46178444608` verified the expanded package.
 - The updated PyInstaller backend executable built on Windows successfully (38,001,606 bytes); a Windows-frozen launch was not part of this check.
@@ -46,5 +46,12 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 - No actual `.deb` install/remove test has run yet; GitHub Actions is the Linux build path.
 - The packaged Linux executable and `.deb` build succeeded; launch confirmation for this updated package still needs a Linux desktop session.
+
+## Provider and chat polish (2026-11-29)
+
+- Replaced the retired Gemini 2.5 dropdown entries with current choices and migrate saved Gemini 2.5 Pro settings to Google's recommended Gemini 3.1 Pro Preview on backend startup. Gemini 2.5 Flash migrates to Gemini 3 Flash Preview.
+- OpenAI insufficient-credit errors now explain the account billing limit and the billing recovery path. Other Gemini 404 errors tell users to choose an available model in Settings.
+- User chat bubbles align to the right and assistant replies to the left. The sidebar uses larger labels and custom SVG navigation and ROOTSTRIKE strike-shield branding.
+- Tests and Next static build passed. The updated `.deb` build is pending the GitHub Actions run for this commit; the last successful artifact is recorded above.
 - Provider API calls were not tested with user credentials. API keys are currently stored in local SQLite settings.
 - Nuclei, SQLmap, FFUF, and Burp adapters are not implemented; Nmap is the only real tool adapter.
