@@ -1,0 +1,14 @@
+{
+  "name": "rootstrike",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Autonomous Offensive Security Intelligence",
+  "scripts": {
+    "dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "icon": "node scripts/make-icon.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}
