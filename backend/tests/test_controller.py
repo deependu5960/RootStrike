@@ -54,8 +54,8 @@ class ControllerTests(unittest.TestCase):
     def test_retired_gemini_model_is_migrated_to_recommended_model(self):
         self.db.set_setting("llm_strategic", {"provider":"gemini", "model":"gemini-2.5-pro", "api_key":"saved"})
         settings = self.controller.get_settings()
-        self.assertEqual(settings["strategic"]["model"], "gemini-3.1-pro-preview")
-        self.assertEqual(self.db.setting("llm_strategic")["model"], "gemini-3.1-pro-preview")
+        self.assertEqual(settings["strategic"]["model"], "gemini-3.5-flash-lite")
+        self.assertEqual(self.db.setting("llm_strategic")["model"], "gemini-3.5-flash-lite")
         self.assertTrue(settings["strategic"]["configured"])
 
 if __name__=="__main__": unittest.main()

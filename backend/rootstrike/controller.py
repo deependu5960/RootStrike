@@ -249,7 +249,7 @@ class Controller:
             # option so a settings refresh also repairs an obsolete selection.
             if cfg.get("provider") and choices and model not in {item["id"] for item in choices}:
                 known_migrations = {
-                    ("gemini", "gemini-2.5-pro"): "gemini-3.1-pro-preview",
+                    ("gemini", "gemini-2.5-pro"): "gemini-3.5-flash-lite",
                     ("gemini", "gemini-2.5-flash"): "gemini-3-flash-preview",
                 }
                 migrated = known_migrations.get((provider, model))

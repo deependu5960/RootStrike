@@ -49,7 +49,7 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 ## Provider and chat polish (2026-11-29)
 
-- Replaced the retired Gemini 2.5 dropdown entries with current choices and migrate saved Gemini 2.5 Pro settings to Google's recommended Gemini 3.1 Pro Preview on backend startup. Gemini 2.5 Flash migrates to Gemini 3 Flash Preview.
+- Replaced the retired Gemini 2.5 dropdown entries with current choices; Gemini 3.5 Flash-Lite is the default, with Gemini 3.1 Pro, 3.8 Flash, 3.6 Flash, Gemini 3 Flash Preview, and 3.1 Flash-Lite also available. Saved Gemini 2.5 Pro settings migrate to 3.5 Flash-Lite at startup, and 2.5 Flash migrates to Gemini 3 Flash Preview.
 - OpenAI insufficient-credit errors now explain the account billing limit and the billing recovery path. Other Gemini 404 errors tell users to choose an available model in Settings.
 - User chat bubbles align to the right and assistant replies to the left. The sidebar uses larger labels and custom SVG navigation and ROOTSTRIKE strike-shield branding.
 - Tests and Next static build passed. The updated `.deb` build is pending the GitHub Actions run for this commit; the last successful artifact is recorded above.

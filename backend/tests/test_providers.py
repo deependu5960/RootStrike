@@ -12,6 +12,9 @@ class ProviderTests(unittest.TestCase):
             self.assertTrue(provider["models"])
             self.assertTrue(all(item.get("id") and item.get("label") for item in provider["models"]))
         gemini_ids = {item["id"] for item in catalog["gemini"]["models"]}
+        self.assertEqual(catalog["gemini"]["models"][0]["id"], "gemini-3.5-flash-lite")
+        self.assertIn("gemini-3.8-flash", gemini_ids)
+        self.assertIn("gemini-3.6-flash", gemini_ids)
         self.assertIn("gemini-3.1-pro-preview", gemini_ids)
         self.assertNotIn("gemini-2.5-pro", gemini_ids)
 

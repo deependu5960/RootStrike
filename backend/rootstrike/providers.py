@@ -14,8 +14,12 @@ PROVIDERS: dict[str, dict[str, Any]] = {
     "gemini": {
         "label": "Google Gemini",
         "models": [
-            {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro Preview · recommended"},
+            {"id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash-Lite · recommended"},
+            {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro Preview"},
+            {"id": "gemini-3.8-flash", "label": "Gemini 3.8 Flash"},
+            {"id": "gemini-3.6-flash", "label": "Gemini 3.6 Flash"},
             {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash Preview"},
+            {"id": "gemini-3.1-flash-lite", "label": "Gemini 3.1 Flash-Lite"},
             {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen"},
             {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon"},
         ],
@@ -58,7 +62,7 @@ def _friendly_request_error(provider: str, model_id: str, error: Exception) -> s
         )
 
     if provider == "gemini" and ("not_found" in normalized or "404" in normalized):
-        suggestion = "gemini-3.1-pro-preview" if model_id == "gemini-2.5-pro" else "another model shown in Settings"
+        suggestion = "gemini-3.5-flash-lite" if model_id.startswith("gemini-2.5-") else "another model shown in Settings"
         return (
             f"Google Gemini no longer accepts model {model_id}. "
             f"Choose {suggestion} in ROOTSTRIKE Settings and click Apply, then retry. "
