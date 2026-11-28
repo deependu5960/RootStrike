@@ -1,6 +1,6 @@
 # ROOTSTRIKE implementation report
 
-Updated 2026-11-28.
+Updated 2026-11-29.
 
 ## Desktop architecture
 
@@ -10,10 +10,11 @@ Updated 2026-11-28.
 
 ## Implemented behavior
 
-- FastAPI routes expose chat, conversation history, assessment tasks, tool registry, settings, approval, cancellation, evidence, and shutdown.
+- FastAPI routes expose chat, conversation history, assessment tasks, tool registry, settings, approval, cancellation, evidence, and shutdown. The process entry point is now a small `rootstrike.server` launcher; API route wiring lives in `rootstrike.api`.
 - SQLite persistence retains conversations, messages, assessments/tasks/dependencies, tool records, executions, evidence references, model settings, and status transitions.
 - Intent routing separates ordinary/security questions from assessment requests, status, and task follow-up. Task creation waits for the approval action before tool execution.
-- Strategic/Operational OpenAI-compatible model configuration remains in the app. Python validates planner output, tool registration, JSON arguments, and exact target scope.
+- LangChain provider adapters support DeepSeek, Gemini, Claude, and OpenAI through each provider's native integration. Settings provide provider/model dropdowns and per-role API keys, with no OpenAI-compatible base URL field. Model IDs are catalogued in the backend and validated before they are saved.
+- Strategic/Operational model settings support single and hybrid modes. Ordinary chat uses the configured model; provider configuration or request errors are saved and shown as explicit setup/error messages. Python validates planner output, tool registration, JSON arguments, and exact target scope.
 - Nmap is discovered locally and run through a constrained adapter with an argument vector, bounded timeout, cancellation, XML parsing, and evidence capture.
 - Linux package embeds the Next static assets and a Linux-native FastAPI binary. Nmap itself remains separately installed.
 
@@ -25,6 +26,15 @@ Updated 2026-11-28.
 - PyInstaller executable build and launch on Windows: **passed**. The frozen backend served health/chat requests and shut down through its API. This validates the bundling entry point, but it is not a Linux binary.
 - Python compile checks: **passed**.
 - Tauri `cargo check` for the available Windows MSVC target: **passed**.
+
+## UI and provider update (2026-11-29)
+
+- Replaced the green palette with the requested dark crimson theme and responsive desktop layout; added clearer empty-chat examples, send/pending states, error styling, and provider settings as a separate component.
+- Settings Apply persists and closes the dialog on success; failed saves leave the dialog open. Provider and model selection use dropdowns; blank key fields preserve a key only when the selected provider is unchanged. Legacy generic endpoint keys are not reused for a provider.
+- Backend tests: **26 passed** after the UI/provider changes, including FastAPI endpoint tests (run outside the sandbox because its Windows socket pair is restricted). Next.js production build: **passed**.
+- All four installed LangChain integrations were constructed locally with dummy keys to check provider-specific initialization. No request was sent to an external model; credentialed provider behavior still needs the user's API key and a live check.
+- LangChain dependencies and PyInstaller collection rules are included in the Linux packaging workflow. The earlier Actions `.deb` artifact above predates these changes; a fresh Linux Actions run is needed to verify the expanded packaged backend.
+- The updated PyInstaller backend executable built on Windows successfully (38,001,606 bytes); a Windows-frozen launch was not part of this check. Linux `.deb` packaging for these changes must be verified on the Ubuntu Actions runner.
 
 ## Linux build and delivery
 

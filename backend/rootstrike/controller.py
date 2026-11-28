@@ -1,7 +1,6 @@
 from __future__ import annotations
 import json
 import os
-import re
 import subprocess
 import threading
 from datetime import datetime, timezone
@@ -37,6 +36,7 @@ class Controller:
         self.db.conn.execute("INSERT INTO messages(conversation_id,role,content,kind) VALUES(?,?,?,'chat')", (conversation,"user",text))
         active = self.db.one("SELECT id,target,objective,status FROM assessments WHERE status IN ('pending','awaiting_approval','running') ORDER BY id DESC LIMIT 1")
         decision = route(text, bool(active))
+        kind = "task" if decision["intent"] == "task_followup" else "chat"
         if decision["intent"] == "task_status":
             tasks = self.db.query("SELECT id,objective,target,status,created_at FROM assessments ORDER BY id DESC LIMIT 10")
             answer = json.dumps(tasks, indent=2) if tasks else "There are no assessment tasks yet."
@@ -59,27 +59,30 @@ class Controller:
         elif decision["intent"] in ("task_followup",) and active:
             answer = f"The current assessment is {active['status']} for {active['target']}. " + self._latest_results(active["id"])
         else:
-            answer = self._llm_reply(text, conversation, "operational")
-        kind = "task" if decision["intent"] in ("task_followup",) else "chat"
+            try:
+                answer = self._llm_reply(text, conversation, "operational")
+                kind = "chat"
+            except ProviderError as exc:
+                # Keep a complete local conversation and explain what the user
+                # needs to configure instead of leaving an unanswered prompt.
+                answer = str(exc)
+                kind = "error"
         self.db.conn.execute("INSERT INTO messages(conversation_id,role,content,kind) VALUES(?,?,?,?)", (conversation,"assistant",answer,kind))
         self.db.conn.commit()
-        return {"intent":decision["intent"],"answer":answer,"conversation_id":conversation}
+        return {"intent":decision["intent"],"answer":answer,"error":kind == "error","conversation_id":conversation}
 
     def _llm_reply(self, text, conversation, role):
         mode = self.db.setting("llm_mode", "single")
         key = "operational" if mode == "hybrid" else "strategic"
-        config = self.db.setting(f"llm_{key}", {})
-        history = self.db.query("SELECT role,content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 12", (conversation,))[::-1]
+        config = {"provider": "deepseek", "model": "deepseek-chat", **self.db.setting(f"llm_{key}", {})}
+        history = self.db.query("SELECT role,content FROM messages WHERE conversation_id=? AND kind!='error' ORDER BY id DESC LIMIT 12", (conversation,))[::-1]
         messages = [{"role":"system","content":SYSTEM}] + [{"role":x["role"],"content":x["content"]} for x in history]
-        try:
-            return chat(config, messages)
-        except ProviderError as exc:
-            return str(exc)
+        return chat(config, messages)
 
     def _assessment_plan(self, objective, target):
         baseline = [{"tool":"nmap","arguments":{"target":target,"ports":"1-1024"},"objective":"Discover services on the single approved host"}]
         config = self.db.setting("llm_strategic", {})
-        if not (config.get("api_key") and config.get("model")):
+        if not (config.get("api_key") and config.get("provider") and config.get("model")):
             return baseline, "Fixed local baseline; configure a Strategic model for LLM planning."
         available = [x["name"] for x in manager.refresh(self.db) if x["installed"] and x["enabled"]]
         prompt = ("Create a bounded JSON plan. Available tools: " + json.dumps(available)
@@ -106,7 +109,7 @@ class Controller:
         mode = self.db.setting("llm_mode", "single")
         role = "operational" if mode == "hybrid" else "strategic"
         config = self.db.setting(f"llm_{role}", {})
-        if not (config.get("api_key") and config.get("model")):
+        if not (config.get("api_key") and config.get("provider") and config.get("model")):
             return "nmap", args
         schema = manager.adapter("nmap").schema
         prompt = ("Select one registered tool and produce JSON arguments matching its schema. Available: nmap. "
@@ -209,13 +212,22 @@ class Controller:
         return self.db.query("SELECT id,role,content,kind,created_at FROM messages WHERE conversation_id=? ORDER BY id", (c,))
 
     def save_settings(self, data):
+        from .providers import PROVIDERS
+
         if data.get("llm_mode") not in ("single","hybrid"): raise ValueError("llm_mode must be single or hybrid")
         for role in ("strategic","operational"):
             config = data.get(role, {})
-            if config.get("base_url") and not re.match(r"^https?://", config["base_url"]): raise ValueError("Provider base URLs must use HTTP or HTTPS")
+            if not isinstance(config, dict): raise ValueError(f"{role} configuration must be an object")
             if config:
+                provider = config.get("provider")
+                if provider not in PROVIDERS: raise ValueError(f"Choose a supported provider for the {role} role")
+                model = config.get("model")
+                valid_models = {item["id"] for item in PROVIDERS[provider]["models"]}
+                if model not in valid_models: raise ValueError(f"Choose an available {PROVIDERS[provider]['label']} model for the {role} role")
                 previous = self.db.setting(f"llm_{role}", {})
-                merged = {**previous, **{k:v for k,v in config.items() if k in ("base_url","model","api_key")}}
+                preserve_key = previous.get("provider") == provider and bool(previous.get("provider"))
+                merged = {k:v for k,v in previous.items() if k != "api_key" or preserve_key}
+                merged.update({k:v for k,v in config.items() if k in ("provider","model","api_key")})
                 self.db.set_setting(f"llm_{role}", merged)
         self.db.set_setting("llm_mode",data["llm_mode"])
         return self.get_settings()
@@ -223,5 +235,8 @@ class Controller:
     def get_settings(self):
         def clean(role):
             cfg = self.db.setting(f"llm_{role}",{})
-            return {"base_url":cfg.get("base_url","https://api.openai.com/v1"),"model":cfg.get("model",""),"configured":bool(cfg.get("api_key") and cfg.get("model"))}
-        return {"llm_mode":self.db.setting("llm_mode","single"),"strategic":clean("strategic"),"operational":clean("operational")}
+            provider = cfg.get("provider", "deepseek")
+            model = cfg.get("model", "deepseek-chat") if provider == "deepseek" else cfg.get("model", "")
+            return {"provider":provider,"model":model,"configured":bool(cfg.get("provider") and cfg.get("api_key") and cfg.get("model"))}
+        from .providers import provider_catalog
+        return {"llm_mode":self.db.setting("llm_mode","single"),"strategic":clean("strategic"),"operational":clean("operational"),"providers":provider_catalog()}

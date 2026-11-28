@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import SettingsDialog from "./components/SettingsDialog";
 
 const API = "http://127.0.0.1:8765/api";
 const api = async (path, options = {}) => {
@@ -15,10 +16,10 @@ const api = async (path, options = {}) => {
 
 function Message({ item, onApprove }) {
   const isUser = item.role === "user";
-  return <article className={`message ${isUser ? "user" : "assistant"} ${item.task ? "task" : ""}`}>
+  return <article className={`message ${isUser ? "user" : "assistant"} ${item.task ? "task" : ""} ${item.kind === "error" ? "error" : ""}`}>
     <div className="role">{isUser ? "YOU" : "RS"}</div>
     <div style={{ minWidth: 0, flex: 1 }}>
-      <div className="meta">{item.kind === "task" ? "ASSESSMENT" : isUser ? "YOU" : "ROOTSTRIKE"}</div>
+      <div className="meta">{item.kind === "task" ? "ASSESSMENT" : item.kind === "error" ? "SETUP REQUIRED" : isUser ? "YOU" : "ROOTSTRIKE"}</div>
       <div className="body">{item.content}</div>
       {item.requires_approval && <><button className="approval" disabled={item.busy} onClick={() => onApprove(item)}>{item.busy ? "Starting local Nmap…" : "Approve scope & run Nmap"}</button><div className="meta">Execution starts only after your approval.</div></>}
     </div>
@@ -73,7 +74,7 @@ export default function Home() {
   const send = async (text = prompt) => {
     const value = text.trim(); if (!value || busy) return;
     setPrompt(""); setBusy(true); setMessages((old) => [...old, { role: "user", content: value }]);
-    try { const result = await api("/chat", { method: "POST", body: JSON.stringify({ message: value }) }); setMessages((old) => [...old, { role: "assistant", content: result.answer, kind: result.requires_approval ? "task" : "chat", assessment_id: result.assessment_id, requires_approval: result.requires_approval }]); await loadTasks(); }
+    try { const result = await api("/chat", { method: "POST", body: JSON.stringify({ message: value }) }); setMessages((old) => [...old, { role: "assistant", content: result.answer, kind: result.error ? "error" : result.requires_approval ? "task" : "chat", assessment_id: result.assessment_id, requires_approval: result.requires_approval }]); await loadTasks(); }
     catch (error) { setMessages((old) => [...old, { role: "assistant", content: error.message }]); }
     finally { setBusy(false); }
   };
@@ -86,16 +87,9 @@ export default function Home() {
 
   const newConversation = async () => { try { await api("/conversations", { method: "POST", body: "{}" }); setMessages([]); setView("chat"); showToast("New local conversation created."); } catch (error) { showToast(error.message); } };
   const openSettings = async () => { try { setSettings(await api("/settings")); } catch (error) { showToast(error.message); } };
-  const saveSettings = async (event) => {
-    event.preventDefault(); const form = new FormData(event.currentTarget);
-    const payload = { llm_mode: form.get("llm_mode") };
-    for (const role of ["strategic", "operational"]) {
-      const config = { base_url: form.get(`${role}_base_url`), model: form.get(`${role}_model`) };
-      const key = form.get(`${role}_api_key`); if (key) config.api_key = key;
-      payload[role] = config;
-    }
-    try { setSettings(await api("/settings", { method: "POST", body: JSON.stringify(payload) })); showToast("Model configuration saved locally."); }
-    catch (error) { showToast(error.message); }
+  const saveSettings = async (payload) => {
+    try { setSettings(await api("/settings", { method: "POST", body: JSON.stringify(payload) })); showToast("Settings applied and saved locally."); return true; }
+    catch (error) { showToast(error.message); return false; }
   };
 
   const refreshTools = async () => { try { await loadTools(); showToast("Tool registry refreshed."); } catch (error) { showToast(error.message); } };
@@ -108,11 +102,11 @@ export default function Home() {
       <div className="side-bottom"><div className="connection"><b></b><span>LOCAL CONTROLLER</span><small>{status}</small></div><button className="settings-link" onClick={openSettings}>⚙ Settings</button><div className="version">ROOTSTRIKE <span>0.1.0</span></div></div>
     </aside>
     <main className="main"><header className="topbar"><div className="crumb"><span>WORKSPACE</span><em>/</em><strong>{view === "chat" ? "Intelligence chat" : view === "tasks" ? "Assessments" : "Tool registry"}</strong></div><div className="top-actions"><div className="mode-chip"><span></span> Strategic + operational</div><button className="avatar" title="Local session">RS</button></div></header>
-      {view === "chat" && <section className="view chat-view"><div className="messages">{messages.length === 0 ? <Welcome onPrompt={send}/> : messages.map((item,index) => <Message key={index} item={item} onApprove={approve}/>)}<div ref={messageEnd}/></div><div className="composer-wrap"><div className="composer"><textarea rows="1" placeholder="Ask a question or describe an authorized assessment…" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }}/><button onClick={() => send()} disabled={busy} aria-label="Send message">↑</button></div><div className="composer-foot"><span><i></i> Conversation is local to this device</span><span>ROOTSTRIKE can make mistakes. Verify security findings.</span></div></div></section>}
+      {view === "chat" && <section className="view chat-view"><div className="messages"><div className="messages-inner">{messages.length === 0 ? <Welcome onPrompt={send}/> : messages.map((item,index) => <Message key={index} item={item} onApprove={approve}/>)}{busy && <div className="typing-indicator"><span></span><span></span><span></span> ROOTSTRIKE is thinking</div>}<div ref={messageEnd}/></div></div><div className="composer-wrap"><div className="composer"><textarea rows="1" placeholder="Ask a question or describe an authorized assessment…" value={prompt} onChange={(event) => setPrompt(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }}/><button onClick={() => send()} disabled={busy || !prompt.trim()} aria-label="Send message">↑</button></div><div className="composer-foot"><span><i></i> Conversation is local to this device</span><span>ROOTSTRIKE can make mistakes. Verify security findings.</span></div></div></section>}
       {view === "tasks" && <section className="view panel-view"><div className="panel-heading"><div><div className="eyebrow">EXECUTION HISTORY</div><h1>Assessments</h1><p>Review scope, status, tool activity, and captured evidence.</p></div><button className="outline" onClick={loadTasks}>↻ Refresh</button></div><div className="cards">{tasks.length ? tasks.map((task) => <article className="card" key={task.id}><span className="badge">{task.status}</span><h3 style={{marginTop:13}}>{task.target}</h3><p>{task.objective}</p><p>Task #{task.id}{task.tool_name ? ` · ${task.tool_name} ${task.execution_status || ""}` : ""}</p>{task.parsed_json && <details><summary>Parsed results</summary><pre>{JSON.stringify(JSON.parse(task.parsed_json),null,2)}</pre></details>}{task.evidence_ids && <p>Evidence: {task.evidence_ids.split(",").map((id) => <a key={id} href={`${API}/evidence/${id}`} target="_blank" rel="noreferrer">execution log </a>)}</p>}{task.error && <p>{task.error}</p>}</article>) : <article className="card"><h3>No assessments yet</h3><p>Request an authorized assessment in chat to review a proposed task.</p></article>}</div></section>}
       {view === "tools" && <section className="view panel-view"><div className="panel-heading"><div><div className="eyebrow">LOCAL ENVIRONMENT</div><h1>Tool registry</h1><p>Only detected tools appear as available. Enablement does not execute a tool.</p></div><button className="outline" onClick={refreshTools}>↻ Refresh tools</button></div><div className="cards">{tools.map((tool) => <article className="card" key={tool.name}><span className="badge">{tool.installed ? "DETECTED" : "NOT INSTALLED"}</span><h3 style={{marginTop:13}}>{tool.name}</h3><p>{tool.description}</p><p>{tool.executable ? `${tool.executable} · ${tool.version || ""}` : "Install locally, then refresh."}</p><p>{tool.risk} risk · {tool.output_format}</p>{tool.installed ? <label><input type="checkbox" checked={tool.enabled} onChange={(event) => toggleTool(tool,event.target.checked)}/> Enabled for approved tasks</label> : <p>Debian/Ubuntu: <code>sudo apt install nmap</code></p>}</article>)}</div></section>}
     </main>
-    {settings && <div className="settings-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setSettings(null); }}><form className="settings-dialog" onSubmit={saveSettings}><div className="dialog-head"><div><div className="eyebrow">MODEL CONFIGURATION</div><h2>Settings</h2></div><button className="close" type="button" onClick={() => setSettings(null)}>×</button></div><p className="muted">OpenAI-compatible chat completions endpoint. API keys are stored locally in the ROOTSTRIKE database.</p><label>LLM mode<select name="llm_mode" defaultValue={settings.llm_mode}><option value="single">Single model</option><option value="hybrid">Hybrid roles</option></select></label><div className="role-grid">{["strategic","operational"].map((role) => <fieldset key={role}><legend>{role} role</legend><label>Base URL<input name={`${role}_base_url`} defaultValue={settings[role].base_url}/></label><label>Model<input name={`${role}_model`} defaultValue={settings[role].model}/></label><label>API key<input name={`${role}_api_key`} type="password" placeholder="Leave blank to keep saved key"/></label></fieldset>)}</div><div className="dialog-actions"><span></span><button className="primary" type="submit">Save settings</button></div></form></div>}
+    {settings && <SettingsDialog settings={settings} onApply={async (payload) => { if (await saveSettings(payload)) setSettings(null); }} onClose={() => setSettings(null)} />}
     {toast && <div className="toast show">{toast}</div>}
   </div>;
 }

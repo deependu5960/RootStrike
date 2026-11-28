@@ -21,20 +21,21 @@ def main() -> None:
         "--collect-all", "pydantic", "--collect-all", "pydantic_core",
         "--copy-metadata", "fastapi", "--copy-metadata", "starlette",
         "--copy-metadata", "uvicorn", "--copy-metadata", "pydantic",
+        "--copy-metadata", "langchain-core", "--copy-metadata", "langchain-deepseek",
+        "--copy-metadata", "langchain-google-genai", "--copy-metadata", "langchain-anthropic",
+        "--copy-metadata", "langchain-openai",
         "--hidden-import", "uvicorn.logging", "--hidden-import", "uvicorn.loops.auto",
         "--hidden-import", "uvicorn.protocols.http.auto", "--hidden-import", "uvicorn.lifespan.on",
+        "--hidden-import", "langchain_deepseek", "--hidden-import", "langchain_google_genai",
+        "--hidden-import", "langchain_anthropic", "--hidden-import", "langchain_openai",
         str(BACKEND / "rootstrike" / "desktop.py"),
     ]
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-    if result.stdout:
-        print(result.stdout, end="")
-    if result.stderr:
-        print(result.stderr, end="", file=sys.stderr)
+    # Keep the build log visible in local runs and in Actions so a slow
+    # dependency analysis is distinguishable from a stalled packaging step.
+    result = subprocess.run(command, cwd=ROOT)
     if result.returncode:
-        detail = (result.stdout + "\n" + result.stderr)[-6000:]
         if os.environ.get("GITHUB_ACTIONS") == "true":
-            escaped = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-            print(f"::error file=scripts/build_backend.py,line=1,title=PyInstaller failed::{escaped}")
+            print("::error file=scripts/build_backend.py,line=1,title=PyInstaller failed::See the PyInstaller output above.")
         raise SystemExit(result.returncode)
     if not OUTPUT.is_file():
         raise SystemExit(f"PyInstaller did not create the backend executable: {OUTPUT}")

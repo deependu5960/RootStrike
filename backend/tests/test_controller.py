@@ -13,11 +13,12 @@ class ControllerTests(unittest.TestCase):
     def tearDown(self):
         self.db.conn.close(); self.tmp.cleanup()
     def test_security_question_stays_chat(self):
-        result=self.controller.respond("What is Nmap?")
-        self.assertEqual(result["intent"],"cybersecurity_question")
-        self.assertIsNone(result.get("assessment_id"))
+        result = self.controller.respond("What is Nmap?")
+        self.assertTrue(result["error"])
+        self.assertIn("API key", result["answer"])
         self.assertEqual(self.db.one("SELECT count(*) AS n FROM assessments")["n"],0)
         self.assertEqual(self.db.one("SELECT kind FROM messages WHERE role='user'")["kind"],"chat")
+        self.assertEqual(self.db.one("SELECT kind FROM messages WHERE role='assistant'")["kind"],"error")
     def test_targeted_request_waits_for_approval(self):
         result=self.controller.respond("Scan authorized target example.com")
         assessment=self.db.one("SELECT * FROM assessments WHERE id=?",(result["assessment_id"],))
@@ -36,8 +37,18 @@ class ControllerTests(unittest.TestCase):
         self.controller.respond("Scan this authorized target")
         self.assertEqual(self.db.one("SELECT count(*) AS n FROM assessments")["n"],0)
     def test_settings_keep_secret_when_password_field_blank(self):
-        self.db.set_setting("llm_strategic",{"api_key":"secret","model":"m"})
-        self.controller.save_settings({"llm_mode":"single","strategic":{"model":"m2"},"operational":{}})
+        self.db.set_setting("llm_strategic",{"api_key":"secret","provider":"deepseek","model":"deepseek-chat"})
+        self.controller.save_settings({"llm_mode":"single","strategic":{"provider":"deepseek","model":"deepseek-reasoner"},"operational":{}})
         self.assertEqual(self.db.setting("llm_strategic")["api_key"],"secret")
+
+    def test_settings_reject_unknown_provider_model(self):
+        with self.assertRaisesRegex(ValueError, "available"):
+            self.controller.save_settings({"llm_mode":"single","strategic":{"provider":"deepseek","model":"user-entered-model"},"operational":{}})
+
+    def test_legacy_openai_compatible_key_is_not_reused_for_provider(self):
+        self.db.set_setting("llm_strategic",{"api_key":"legacy-key","model":"legacy-model"})
+        result = self.controller.save_settings({"llm_mode":"single","strategic":{"provider":"gemini","model":"gemini-2.5-flash"},"operational":{}})
+        self.assertFalse(result["strategic"]["configured"])
+        self.assertNotIn("api_key", self.db.setting("llm_strategic"))
 
 if __name__=="__main__": unittest.main()

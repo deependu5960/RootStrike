@@ -1,5 +1,5 @@
 import "../styles.css";
-import "./overrides.css";
+import "./crimson.css";
 
 export const metadata = {
   title: "ROOTSTRIKE — Autonomous Offensive Security Intelligence",
