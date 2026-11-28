@@ -70,7 +70,14 @@ jobs:
           fi
           artifact="$bundle_dir/ROOTSTRIKE_0.1.0_amd64.deb"
           if [ "$source_deb" != "$artifact" ]; then cp "$source_deb" "$artifact"; fi
-          sha256sum "$artifact" | tee "$artifact.sha256"
+          checksum="$(sha256sum "$artifact" | awk '{print $1}')"
+          printf '%s  %s\n' "$checksum" "$(basename "$artifact")" | tee "$artifact.sha256"
+          echo "::notice title=ROOTSTRIKE Debian SHA256::$checksum"
+          {
+            echo '### ROOTSTRIKE Debian package'
+            echo "- File: $(basename "$artifact")"
+            echo "- SHA256: `$checksum`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Debian package artifact
         uses: actions/upload-artifact@v4
