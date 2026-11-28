@@ -3,10 +3,15 @@
   "productName": "ROOTSTRIKE",
   "version": "0.1.0",
   "identifier": "io.rootstrike.desktop",
-  "build": { "frontendDist": "../frontend" },
+  "build": {
+    "beforeDevCommand": "npm --prefix frontend run dev",
+    "devUrl": "http://localhost:3000",
+    "beforeBuildCommand": "npm --prefix frontend run build",
+    "frontendDist": "../frontend/out"
+  },
   "app": {
     "windows": [{ "title": "ROOTSTRIKE — Autonomous Offensive Security Intelligence", "width": 1280, "height": 820, "minWidth": 760, "minHeight": 560, "backgroundColor": "#0d1117" }],
-    "security": { "csp": "default-src 'self' http://127.0.0.1:8765; connect-src 'self' http://127.0.0.1:8765; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com" }
+    "security": { "csp": "default-src 'self' http://127.0.0.1:8765; script-src 'self' 'unsafe-inline'; connect-src 'self' http://127.0.0.1:8765 ws://localhost:3000; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'" }
   },
   "bundle": {
     "active": true,
@@ -15,7 +20,7 @@
     "icon": ["icons/icon.png"],
     "shortDescription": "Autonomous Offensive Security Intelligence",
     "longDescription": "Local desktop cybersecurity assistant and approved assessment controller.",
-    "linux": { "deb": { "depends": ["python3"] } },
-    "resources": { "../backend": "backend", "../frontend": "frontend" }
+    "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"] } },
+    "resources": {}
   }
 }

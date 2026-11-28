@@ -2,59 +2,68 @@
 
 **Autonomous Offensive Security Intelligence.**
 
-ROOTSTRIKE is an early desktop prototype for security conversations and explicitly requested, locally executed assessments. The Python controller is authoritative: conversational questions do not run tools, assessment requests require an explicit target and approval, and tool processes are started with argument arrays (never an LLM-provided shell command).
+ROOTSTRIKE is a desktop application with one Tauri window, a Next.js frontend, and a FastAPI controller that Tauri starts and stops automatically. The Linux `.deb` contains the static frontend and a self-contained Linux backend executable; users do not need to start two terminals or install Python. Security tools such as Nmap remain separately installed on the user's system.
 
-## Prototype status
+## Desktop development
 
-- Python 3.10+ standard-library backend with SQLite persistence and versioned migrations.
-- Local browser UI and Tauri 2 desktop wrapper.
-- Normal conversation and security questions route separately from assessment tasks. Provider configuration is optional for the UI and required for LLM generated answers/plans.
-- OpenAI-compatible Strategic and Operational model settings, including single and hybrid modes.
-- Tool registry and safe process engine, with an Nmap adapter. Tools are discovered locally; Nmap is exposed only when found. Launch requires an explicit approval action.
-- Assessment targets currently accept a single hostname or IP address. No CIDR ranges or URL scope are accepted by the Nmap adapter.
-
-This is not a production autonomous scanner. Nuclei, SQLmap, FFUF, and Burp are not yet integrated. Never use it against systems without authorization.
-
-## Run the backend and UI
-
-Requires Python 3.10+.
+Requires Node.js 22+, Rust, Python 3.10+, and the [Tauri Linux or Windows development prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
-python3 -m rootstrike.server
+npm ci
+npm ci --prefix frontend
+python -m venv backend/.venv
+# Activate backend/.venv, then:
+python -m pip install -r backend/requirements.txt
+npm run dev
 ```
 
-Then open <http://127.0.0.1:8765>. The server binds to loopback only. Local data and model settings live in the platform user data directory (`~/.local/share/rootstrike` on Linux); set `ROOTSTRIKE_DATA_DIR` to override it.
+`npm run dev` starts the Next.js development server through Tauri. The Rust desktop process starts the FastAPI backend. On Windows, set `ROOTSTRIKE_PYTHON` if the Python executable is not available as `python`.
 
-Configure compatible API endpoints and model names in **Settings**. API keys are saved in the local settings database; this prototype does not use an OS keyring.
+## Build a Linux Debian package locally
 
-## Desktop build
-
-Install Node.js 20+, Rust, and the Tauri Linux prerequisites. Then:
+Run this on Debian 12 or Ubuntu 22.04+ with Node.js 22+, Rust, Python 3.12, and Tauri's Linux packages installed:
 
 ```sh
-npm install
-npm run tauri:build
+sudo apt-get update
+sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+npm ci
+npm ci --prefix frontend
+python -m pip install -r backend/requirements-build.txt
+npm run tauri:build:linux
 ```
 
-The current Tauri configuration produces an AppImage and Debian package when run on a supported Linux build host. The desktop wrapper starts the local Python backend automatically. The `.deb` package depends on `python3`; security tools remain independently installed.
+The output is named `src-tauri/target/release/bundle/deb/ROOTSTRIKE_0.1.0_amd64.deb`; its SHA256 is written alongside as `.deb.sha256`.
+
+## Download from GitHub Actions
+
+Every push to `main`, pull request, and manual workflow run builds the Linux package on Ubuntu 22.04. Open the successful **Build ROOTSTRIKE Debian package** workflow run and download the `ROOTSTRIKE_0.1.0_amd64` artifact. It contains the `.deb` and SHA256 file. Artifacts are retained for 30 days.
+
+## Backend and persistence
+
+- Tauri embeds the statically exported Next.js frontend in its webview.
+- Tauri starts the bundled FastAPI executable on loopback and shuts it down with the desktop app.
+- The source-mode backend can be run with `cd backend && python -m rootstrike.server` after installing `requirements.txt`.
+- SQLite settings and conversation/task history persist under the operating system's user data directory. `ROOTSTRIKE_DATA_DIR` overrides this location.
+- Configure an OpenAI-compatible Strategic/Operational model in Settings to enable LLM answers and planning. API keys are currently stored in the local database.
+
+## Security scope
+
+Informational chat does not start assessments. An assessment needs a single hostname/IP, is persisted as awaiting approval, and requires a separate approval click before the local Nmap adapter executes. The controller uses argument arrays and bounded timeouts; it never provides unrestricted shell access. Nmap is the only implemented tool adapter. Nuclei, SQLmap, FFUF, and Burp integrations are not included yet.
 
 ## Tests
 
 ```sh
 cd backend
-python3 -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```
 
-## Layout
+## Project structure
 
 ```text
-backend/rootstrike/       API, controller, routing, DB, provider and tools
-backend/tests/            backend unit tests
-frontend/                 local browser UI
-src-tauri/                Tauri desktop wrapper and Debian metadata
-scripts/                  packaging helper
+frontend/app/             Next.js desktop interface
+backend/rootstrike/       FastAPI API, controller, database, and tool adapters
+backend/tests/            controller and adapter tests
+src-tauri/                Tauri desktop lifecycle and Linux package metadata
+.github/workflows/        Linux Debian package build and artifact upload
+scripts/                  Linux FastAPI executable and icon build scripts
 ```
-
-See [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) for what was built and tested in this environment.
-
-# RootStrike

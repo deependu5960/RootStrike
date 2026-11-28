@@ -1,22 +1,35 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-use std::{io::{Read, Write}, net::TcpStream, process::{Child, Command, Stdio}, sync::Mutex, thread, time::{Duration, Instant}};
+use std::{env, io::{Read, Write}, net::TcpStream, path::PathBuf, process::{Child, Command, Stdio}, sync::Mutex, thread, time::{Duration, Instant}};
 use tauri::{Manager, State};
 
 struct Backend(Mutex<Option<Child>>);
 
 fn backend_command(app: &tauri::AppHandle) -> Command {
     let resource = app.path().resource_dir().ok();
-    let packaged = resource.map(|p| p.join("backend"));
+    let packaged = resource.map(|p| p.join("rootstrike-backend"));
     let source = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../backend");
-    let backend = packaged.filter(|p| p.exists()).unwrap_or(source);
-    let python = if cfg!(windows) { "python" } else { "python3" };
-    let mut cmd = Command::new(python);
-    cmd.args(["-m", "rootstrike.server"])
-        .current_dir(&backend)
-        .env("PYTHONPATH", &backend)
+    let mut cmd = if let Some(binary) = packaged.filter(|p| p.is_file()) {
+        Command::new(binary)
+    } else {
+        let interpreter = python_interpreter(&source);
+        let mut command = Command::new(interpreter);
+        command.args(["-m", "rootstrike.server"]).current_dir(&source).env("PYTHONPATH", &source);
+        command
+    };
+    cmd.env("ROOTSTRIKE_HOST", "127.0.0.1")
         .env("ROOTSTRIKE_PORT", "8765")
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     cmd
+}
+
+fn python_interpreter(source: &PathBuf) -> PathBuf {
+    if let Some(path) = env::var_os("ROOTSTRIKE_PYTHON") { return PathBuf::from(path); }
+    #[cfg(windows)]
+    let local = source.join(".venv/Scripts/python.exe");
+    #[cfg(not(windows))]
+    let local = source.join(".venv/bin/python3");
+    if local.is_file() { return local; }
+    PathBuf::from(if cfg!(windows) { "python" } else { "python3" })
 }
 
 #[tauri::command]
@@ -44,7 +57,6 @@ fn main() {
             let handle = app.handle().clone();
             let child = backend_command(&handle).spawn().map_err(|e| format!("Could not start Python backend: {e}"))?;
             *app.state::<Backend>().0.lock().unwrap() = Some(child);
-            let window = app.get_webview_window("main").unwrap();
             let backend_handle = handle.clone();
             thread::spawn(move || {
                 let deadline = Instant::now() + Duration::from_secs(20);
@@ -64,7 +76,6 @@ fn main() {
                         let mut response = String::new();
                         let _ = stream.read_to_string(&mut response);
                         if response.contains("ROOTSTRIKE") {
-                            let _ = window.eval("window.location.href='http://127.0.0.1:8765/'");
                             break;
                         }
                     }

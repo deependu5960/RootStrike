@@ -1,36 +1,39 @@
 # ROOTSTRIKE implementation report
 
-Updated 2026-11-28. This workspace began intentionally empty except for `.git`; the repository metadata has been preserved.
+Updated 2026-11-28.
 
-## Implemented
+## Desktop architecture
 
-- Created a ROOTSTRIKE 0.1.0 project using Python 3.10+ standard library, a static professional chat interface, and a Tauri 2 desktop wrapper (`io.rootstrike.desktop`).
-- Added SQLite persistence for conversations/messages, assessments/tasks/dependencies, registry entries, executions, evidence references, settings, and a versioned schema migration. User data is stored in the OS data directory and is not bundled with the application.
-- Added intent routing for normal chat, cybersecurity questions, explicit assessment requests, follow-ups, task status, and missing-target clarification. Tool questions remain conversational. Assessments persist as `awaiting_approval`; a scan cannot start from the chat message alone.
-- Added configurable OpenAI-compatible Strategic and Operational roles with single/hybrid settings. When configured, the Strategic role can propose a bounded plan and the Operational role can select registered tools and generate arguments. Python validates tool names, schema fields, and exact target scope. Without an LLM configuration, ROOTSTRIKE states that it is using a fixed local baseline; it does not fabricate a model response.
-- Added tool detection/registry and a generic argument-array subprocess lifecycle with timeout, cancellation, stdout/stderr capture, status persistence, normalized output, and hashed local evidence. Nmap is the only implemented adapter. The tool must be installed locally and explicitly enabled; executing an assessment requires a second explicit approval.
-- Added Nmap version detection, constrained single-host/port argument construction, XML parsing, desktop lifecycle management, Debian/AppImage Tauri configuration, original ROOTSTRIKE icon generation, build helper, README, and `.gitignore`.
+- The desktop frontend is a Next.js App Router application exported statically into Tauri's webview.
+- The Python API is FastAPI/Uvicorn. In development, Tauri starts it with the project virtual environment; on Linux, Tauri starts a self-contained PyInstaller executable bundled as a resource. The user launches and closes one desktop app; Tauri owns backend startup and shutdown.
+- `.github/workflows/linux-deb.yml` builds on Ubuntu 22.04, runs backend tests, builds the Linux backend executable and Next static export, runs the Tauri Debian bundler, calculates SHA256, and uploads `ROOTSTRIKE_0.1.0_amd64.deb` with its checksum as a downloadable workflow artifact.
 
-## Verification performed
+## Implemented behavior
 
-- Backend unit tests: **19 passed** using the bundled Python runtime. Coverage includes conversation/task routing, no accidental assessment from security questions, missing-target handling, follow-up without duplicate assessment, SQLite persistence, settings secret retention, Nmap schema/argument validation, and XML parsing.
-- Live loopback smoke test: **passed**. Started the Python server, loaded the frontend over HTTP, routed “What is Nmap?” as a question, persisted a requested scan as awaiting approval, and confirmed zero execution records before approval.
-- Python `compileall`: passed.
-- JavaScript syntax checks (`frontend/app.js`, icon generator): passed.
-- JSON manifest parse checks: passed.
-- `cargo check --manifest-path src-tauri/Cargo.toml`: passed for the available Windows MSVC target.
-- `npm install`: completed; `package-lock.json` is included.
+- FastAPI routes expose chat, conversation history, assessment tasks, tool registry, settings, approval, cancellation, evidence, and shutdown.
+- SQLite persistence retains conversations, messages, assessments/tasks/dependencies, tool records, executions, evidence references, model settings, and status transitions.
+- Intent routing separates ordinary/security questions from assessment requests, status, and task follow-up. Task creation waits for the approval action before tool execution.
+- Strategic/Operational OpenAI-compatible model configuration remains in the app. Python validates planner output, tool registration, JSON arguments, and exact target scope.
+- Nmap is discovered locally and run through a constrained adapter with an argument vector, bounded timeout, cancellation, XML parsing, and evidence capture.
+- Linux package embeds the Next static assets and a Linux-native FastAPI binary. Nmap itself remains separately installed.
 
-## Not completed / limits
+## Checks run locally
 
-- No Debian package was built or installation-tested. The execution host is Windows (`x86_64-pc-windows-msvc`), `wsl --list --quiet` reports that Windows Subsystem for Linux is not installed, and `dpkg-deb` is unavailable. A Linux build host is required. Tauri's current Debian/Ubuntu prerequisites include `libwebkit2gtk-4.1-dev`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, and `librsvg2-dev`; see the [official Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and [Debian bundling guide](https://v2.tauri.app/distribute/debian/). A Debian 12 or Ubuntu 22.04+ build host is a suitable baseline for WebKitGTK 4.1.
-- No actual Nmap execution was tested because this Windows environment has no confirmed Nmap installation and the assessment flow correctly requires explicit approval. No external LLM provider was configured, so provider calls were not tested.
-- Nuclei, SQLmap, FFUF, and Burp integrations, OS-keyring storage, richer task dependency/retry orchestration, and Linux install/removal verification remain future work. API keys currently reside in local SQLite settings.
-- The UI and backend were smoke-tested over loopback, but a full Tauri desktop window was not launched. The Rust project passed `cargo check`.
-- No Git remote is configured. No remote was invented and nothing was pushed. GitHub publishing requires a user-configured existing remote.
+- Backend unit tests: **19 passed** using the local virtual environment.
+- Next.js production static export: **passed** (`frontend/out` generated).
+- Next.js + FastAPI live integration: **passed**. The test loaded the Next page, checked CORS from the development origin, routed a cybersecurity question, persisted a scan request as `awaiting_approval`, and confirmed no execution happened before approval.
+- Python compile checks: **passed**.
+- Tauri `cargo check` for the available Windows MSVC target: **passed**.
 
-## Build and publish
+## Linux build and delivery
 
-On Debian/Ubuntu, install the Tauri prerequisites above, Python 3, Node.js 20+, and Rust; then run `npm install` and `npm run tauri:build`. `scripts/build-deb.sh` copies the generated package to `src-tauri/target/release/bundle/deb/ROOTSTRIKE_0.1.0_amd64.deb` and prints its SHA256. That command was not run here because the current host cannot build Linux packages.
+This development host is Windows, so a Linux PyInstaller binary or Debian package cannot be built locally. The GitHub Actions workflow is configured to produce the `.deb` on Ubuntu 22.04 and expose it in the run's Artifacts section. The workflow itself has not yet been observed completing; do not consider a `.deb` available until the GitHub run succeeds. The official Tauri Linux dependency list is at [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/); Next static export behavior is described in [Next.js static exports](https://nextjs.org/docs/app/guides/static-exports), and PyInstaller builds platform-specific binaries on their target OS per its [platform requirements](https://pyinstaller.org/en/latest/requirements.html).
 
-Source folder: this workspace. Expected Linux package path: `src-tauri/target/release/bundle/deb/ROOTSTRIKE_0.1.0_amd64.deb` (not present yet).
+Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the **Build ROOTSTRIKE Debian package** Actions run. Local output path, if built on Linux: `src-tauri/target/release/bundle/deb/ROOTSTRIKE_0.1.0_amd64.deb`.
+
+## Remaining limits
+
+- No actual `.deb` install/remove test has run yet; GitHub Actions is the Linux build path.
+- The FastAPI Windows dev backend and Next frontend were exercised together; the packaged Linux executable still needs confirmation from the workflow.
+- Provider API calls were not tested with user credentials. API keys are currently stored in local SQLite settings.
+- Nuclei, SQLmap, FFUF, and Burp adapters are not implemented; Nmap is the only real tool adapter.

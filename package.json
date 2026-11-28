@@ -5,7 +5,10 @@
   "description": "Autonomous Offensive Security Intelligence",
   "scripts": {
     "dev": "tauri dev",
-    "tauri:build": "tauri build",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend:linux": "python scripts/build_backend.py",
+    "tauri:build": "npm run build:frontend && tauri build",
+    "tauri:build:linux": "npm run build:backend:linux && tauri build --bundles deb",
     "icon": "node scripts/make-icon.js"
   },
   "devDependencies": {

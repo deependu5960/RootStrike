@@ -1,78 +1,155 @@
+"""FastAPI service owned by the ROOTSTRIKE desktop process."""
 from __future__ import annotations
-import json
-import mimetypes
+
 import os
 import threading
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import asynccontextmanager
 from pathlib import Path
-from urllib.parse import unquote, urlparse
-from .db import Database
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+
 from .controller import Controller
+from .db import Database
 from .tools import manager
 
-WEB = Path(__file__).resolve().parents[2] / "frontend"
+ALLOWED_ORIGINS = [
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 
-def create_handler(controller):
-    class Handler(BaseHTTPRequestHandler):
-        server_version = "ROOTSTRIKE/0.1.0"
-        def log_message(self, fmt, *args):
-            print("ROOTSTRIKE:", fmt % args)
-        def send(self, status, data, content_type="application/json"):
-            body = data if isinstance(data, bytes) else (json.dumps(data).encode() if content_type == "application/json" else str(data).encode())
-            self.send_response(status); self.send_header("Content-Type",content_type); self.send_header("Content-Length",str(len(body))); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(body)
-        def body(self):
-            size=int(self.headers.get("Content-Length","0"))
-            if size>100_000: raise ValueError("Request body too large")
-            return json.loads(self.rfile.read(size) or b"{}")
-        def do_GET(self):
-            path=urlparse(self.path).path
-            if path == "/api/health": return self.send(200,{"name":"ROOTSTRIKE","version":"0.1.0","status":"ok"})
-            if path == "/api/history": return self.send(200,controller.history())
-            if path == "/api/tasks": return self.send(200,controller.tasks())
-            if path == "/api/tools": return self.send(200,manager.refresh(controller.db))
-            if path == "/api/settings": return self.send(200,controller.get_settings())
-            if path.startswith("/api/evidence/"):
-                ident=int(path.rsplit("/",1)[1]); row=controller.db.one("SELECT path,sha256,media_type FROM evidence WHERE id=?",(ident,))
-                if not row: return self.send(404,{"error":"Evidence not found"})
-                return self.send(200,Path(row["path"]).read_bytes(),row["media_type"])
-            rel = unquote(path.lstrip("/")) or "index.html"
-            file=(WEB / rel).resolve()
-            if not file.is_relative_to(WEB.resolve()) or not file.is_file(): return self.send(404,{"error":"Not found"})
-            return self.send(200,file.read_bytes(),mimetypes.guess_type(file.name)[0] or "application/octet-stream")
-        def do_POST(self):
-            try:
-                data=self.body(); path=urlparse(self.path).path
-                if path == "/api/chat": return self.send(200,controller.respond(str(data.get("message",""))[:10000]))
-                if path == "/api/conversations": return self.send(201,{"id":controller.new_conversation()})
-                if path == "/api/settings": return self.send(200,controller.save_settings(data))
-                if path == "/api/tools/refresh": return self.send(200,manager.refresh(controller.db))
-                if path == "/api/tools/enable":
-                    name=data.get("name")
-                    cur=controller.db.conn.execute("UPDATE tool_registry SET enabled=? WHERE name=? AND installed=1",(int(bool(data.get("enabled"))),name)); controller.db.conn.commit()
-                    if not cur.rowcount: return self.send(400,{"error":"Tool unavailable; install it and refresh tools first."})
-                    return self.send(200,{"ok":True})
-                if path.startswith("/api/assessments/") and path.endswith("/approve"):
-                    ident=int(path.split("/")[3]); return self.send(202,controller.approve(ident))
-                if path.startswith("/api/executions/") and path.endswith("/cancel"):
-                    ident=int(path.split("/")[3]); return self.send(200,controller.cancel(ident))
-                if path == "/api/shutdown":
-                    controller.shutdown()
-                    threading.Thread(target=lambda: (time.sleep(0.2),self.server.shutdown()),daemon=True).start()
-                    return self.send(200,{"status":"shutting_down"})
-                return self.send(404,{"error":"Not found"})
-            except (ValueError,TypeError,json.JSONDecodeError) as exc: return self.send(400,{"error":str(exc)})
-            except Exception as exc: return self.send(500,{"error":str(exc)})
-    return Handler
 
-def main():
-    host=os.environ.get("ROOTSTRIKE_HOST","127.0.0.1")
-    port=int(os.environ.get("ROOTSTRIKE_PORT","8765"))
-    db=Database(); controller=Controller(db)
-    httpd=ThreadingHTTPServer((host,port),create_handler(controller))
-    print(f"ROOTSTRIKE listening on http://{host}:{port}")
-    try: httpd.serve_forever()
-    except KeyboardInterrupt: pass
-    finally: httpd.server_close(); db.conn.close()
+def create_app(db: Database | None = None, controller: Controller | None = None) -> FastAPI:
+    database = db or Database()
+    agent = controller or Controller(database)
 
-if __name__ == "__main__": main()
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        agent.shutdown()
+        database.conn.close()
+
+    app = FastAPI(title="ROOTSTRIKE", version="0.1.0", lifespan=lifespan)
+    app.state.database = database
+    app.state.controller = agent
+    app.state.uvicorn_server = None
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
+    )
+
+    @app.get("/api/health")
+    def health():
+        return {"name": "ROOTSTRIKE", "version": "0.1.0", "status": "ok"}
+
+    @app.get("/api/history")
+    def history():
+        return agent.history()
+
+    @app.get("/api/tasks")
+    def tasks():
+        return agent.tasks()
+
+    @app.get("/api/tools")
+    def tools():
+        return manager.refresh(database)
+
+    @app.get("/api/settings")
+    def settings():
+        return agent.get_settings()
+
+    @app.get("/api/evidence/{evidence_id}")
+    def evidence(evidence_id: int):
+        row = database.one("SELECT path,media_type FROM evidence WHERE id=?", (evidence_id,))
+        if not row or not Path(row["path"]).is_file():
+            raise HTTPException(status_code=404, detail="Evidence not found")
+        return FileResponse(row["path"], media_type=row["media_type"], filename=Path(row["path"]).name)
+
+    @app.post("/api/chat")
+    def chat(payload: dict):
+        return agent.respond(str(payload.get("message", ""))[:10000])
+
+    @app.post("/api/conversations", status_code=201)
+    def new_conversation():
+        return {"id": agent.new_conversation()}
+
+    @app.post("/api/settings")
+    def save_settings(payload: dict):
+        try:
+            return agent.save_settings(payload)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/tools/refresh")
+    def refresh_tools():
+        return manager.refresh(database)
+
+    @app.post("/api/tools/enable")
+    def enable_tool(payload: dict):
+        name = payload.get("name")
+        cursor = database.conn.execute(
+            "UPDATE tool_registry SET enabled=? WHERE name=? AND installed=1",
+            (int(bool(payload.get("enabled"))), name),
+        )
+        database.conn.commit()
+        if not cursor.rowcount:
+            raise HTTPException(status_code=400, detail="Tool unavailable; install it and refresh tools first.")
+        return {"ok": True}
+
+    @app.post("/api/assessments/{assessment_id}/approve", status_code=202)
+    def approve(assessment_id: int):
+        try:
+            return agent.approve(assessment_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/executions/{execution_id}/cancel")
+    def cancel(execution_id: int):
+        try:
+            return agent.cancel(execution_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/shutdown")
+    def shutdown(request: Request, background_tasks: BackgroundTasks):
+        agent.shutdown()
+
+        def stop_uvicorn():
+            server = request.app.state.uvicorn_server
+            if server is not None:
+                server.should_exit = True
+
+        background_tasks.add_task(stop_uvicorn)
+        return {"status": "shutting_down"}
+
+    return app
+
+
+app = create_app()
+
+
+def main() -> None:
+    import uvicorn
+
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app,
+            host=os.environ.get("ROOTSTRIKE_HOST", "127.0.0.1"),
+            port=int(os.environ.get("ROOTSTRIKE_PORT", "8765")),
+            access_log=False,
+            log_level=os.environ.get("ROOTSTRIKE_LOG_LEVEL", "warning"),
+        )
+    )
+    app.state.uvicorn_server = server
+    server.run()
+
+
+if __name__ == "__main__":
+    main()
