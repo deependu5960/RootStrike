@@ -243,9 +243,28 @@ const HEADING_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 const splitRow = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 
+function normalizeFenceLine(line: string): string {
+  const match = /^([\t ]{0,3})(.*)$/.exec(line);
+  if (!match) return line;
+  const body = match[2];
+  const marker = body.startsWith("\\`") || body.startsWith("`") ? "`" : body.startsWith("\\~") || body.startsWith("~") ? "~" : "";
+  if (!marker) return line;
+
+  let cursor = 0;
+  let count = 0;
+  while (cursor < body.length) {
+    if (body[cursor] === marker) { cursor++; count++; }
+    else if (body[cursor] === "\\" && body[cursor + 1] === marker) { cursor += 2; count++; }
+    else break;
+  }
+  if (count < 3) return line;
+  const suffix = body.slice(cursor);
+  if (!/^[\t ]*[\w+#.-]*[\t ]*$/.test(suffix)) return line;
+  return `${match[1]}${marker.repeat(count)}${suffix}`;
+}
+
 export function Markdown({ text }: { text: string }) {
-  const normalized = String(text ?? "").replace(/\r\n/g, "\n").replace(/\\(`{3,}|~{3,})/g, "$1");
-  const lines = normalized.split("\n");
+  const lines = String(text ?? "").replace(/\r\n/g, "\n").split("\n").map(normalizeFenceLine);
   const blocks: ReactNode[] = [];
   const isTableStart = (idx: number) =>
     idx + 1 < lines.length && lines[idx].includes("|") && lines[idx + 1].includes("|") && TABLE_SEP_RE.test(lines[idx + 1]);
@@ -269,7 +288,11 @@ export function Markdown({ text }: { text: string }) {
       const closeRe = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}\\s*$`);
       while (i < lines.length && !closeRe.test(lines[i])) buf.push(lines[i++]);
       if (i < lines.length) i++;
-      blocks.push(<CodeBlock key={key} lang={fence[2]} code={buf.join("\n")} />);
+      const rawCode = buf.join("\n");
+      const code = fence[2].toLowerCase() === "html"
+        ? rawCode.replace(/\\([<>])/g, "$1").replace(/\b(https?):\\:\/\//gi, "$1://")
+        : rawCode;
+      blocks.push(<CodeBlock key={key} lang={fence[2]} code={code} />);
       continue;
     }
 

@@ -155,3 +155,8 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 - Made the round ROOTSTRIKE logo mark a keyboard-accessible button that toggles the shared sidebar collapsed state. The tooltip and accessible label reflect whether it will expand or collapse; Ctrl+B / Cmd+B remains available.
 - Verification: `npx tsc --noEmit` and `git diff --check` **passed**.
+
+## Escaped Gemini HTML fences (2026-11-29)
+
+- Markdown parsing now normalizes fences where each backtick or tilde is escaped individually, so responses like `\\`\\`\\`html` open as code previews instead of plain text. For HTML blocks, it removes Markdown-style escapes before `<` / `>` and escaped HTTP(S) URL colons so the code preview shows valid HTML source.
+- Verification: `npx tsc --noEmit` and `git diff --check` **passed**.
