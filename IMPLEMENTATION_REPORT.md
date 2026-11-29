@@ -128,3 +128,8 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Changed the default code answer view to a compact ChatGPT-style language bar with syntax-colored source, line numbers, Copy, and Edit/Preview controls. The editor view remains available; editing does not replace or discard the model's original source until the user changes it.
 - Added language-aware colors for HTML/XML/JSX, JavaScript/TypeScript, CSS, Python, and JSON. Source stays inert text. Preview and edit surfaces remain responsive with independent horizontal and vertical scrolling for long code.
 - Verification: `npx tsc --noEmit` and `git diff --check` **passed** after the final code changes. The local Webpack build attempt was blocked before compilation by OneDrive `EPERM` unlinking `frontend/.next/server/app/_not-found.segments/_not-found`; GitHub Actions will build the pushed version.
+
+## Linux sidebar toggle performance (2026-11-29)
+
+- Removed the 260ms `grid-template-columns` animation from the app shell. Ctrl+B now changes the sidebar width without repeatedly relaying out the full chat during the transition, which avoids the stutter caused by grid reflow alongside WebKitGTK glass effects on Linux.
+- Verification: CSS-only change; `git diff --check` **passed**. No app logic changed.

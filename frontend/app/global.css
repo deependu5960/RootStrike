@@ -921,6 +921,7 @@ body::before, body::after { display: none; }
 }
 
 /* Smooth, contained conversation scrolling and a viewport-aware editor viewport. */
+.app-shell { transition: none; }
 .messages {
   overflow-x: hidden;
   overscroll-behavior-y: contain;
