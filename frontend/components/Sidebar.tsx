@@ -10,12 +10,21 @@ const NAV: { id: View; icon: string; label: string }[] = [
 ];
 
 export default function Sidebar() {
-  const { view, setView, tasksCount, runAction } = useWorkspace();
+  const { view, setView, collapsed, toggleSidebar, tasksCount, runAction } = useWorkspace();
 
   return (
     <aside className="sidebar" aria-label="Primary navigation">
       <div className="brand">
-        <div className="brand-mark"><img src="/rootstrike-logo.png" alt="ROOTSTRIKE" /></div>
+        <button
+          className="brand-mark"
+          type="button"
+          onClick={toggleSidebar}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+        >
+          <img src="/rootstrike-logo.png" alt="" />
+        </button>
         <div className="brand-text">
           <strong aria-label="Rootstrike"><span className="root-word">Root</span><span className="strike-word">Strike</span></strong>
           <span>Cyber Security Researcher</span>

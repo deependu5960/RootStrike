@@ -150,3 +150,8 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 - Removed the sidebar chevron entirely per the user's correction. Ctrl+B / Cmd+B is the only collapse control and continues to ignore text-entry fields.
 - Verification: `npx tsc --noEmit` and `git diff --check` **passed**.
+
+## Logo click sidebar toggle (2026-11-29)
+
+- Made the round ROOTSTRIKE logo mark a keyboard-accessible button that toggles the shared sidebar collapsed state. The tooltip and accessible label reflect whether it will expand or collapse; Ctrl+B / Cmd+B remains available.
+- Verification: `npx tsc --noEmit` and `git diff --check` **passed**.

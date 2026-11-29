@@ -879,6 +879,9 @@ body::before, body::after { display: none; }
 .settings-link { border-color: transparent; background: transparent; box-shadow: none; }
 .settings-link:hover { background: rgba(255, 255, 255, .045); }
 .app-shell[data-collapsed="true"] .settings-link { border-color: transparent; background: transparent; }
+.brand-mark { padding: 0; border: 0; appearance: none; cursor: pointer; }
+.brand-mark:hover { box-shadow: 0 0 0 2px rgba(255, 20, 41, .72), 0 0 26px rgba(211, 9, 28, .28); }
+.brand-mark:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 4px; }
 @media (max-width: 860px) {
   .brand-text strong { font-size: 22px; }
 }
