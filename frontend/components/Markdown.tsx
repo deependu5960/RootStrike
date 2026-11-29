@@ -99,17 +99,52 @@ function withBreaks(text: string, key: string): ReactNode[] {
 }
 
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
+  const lines = code.split("\n");
   return (
-    <div className="code-block">
+    <div className="code-block" data-language={lang || "text"}>
       <div className="code-head">
         <span>{lang || "text"}</span>
         <CopyButton text={code} label="Copy code" />
       </div>
-      <pre>
-        <code>{code}</code>
+      <pre aria-label={`${lang || "Text"} code example`}>
+        <code>{lines.map((line, index) => (
+          <span className="code-line" key={index}>
+            <span className="code-line-number" aria-hidden="true">{index + 1}</span>
+            <span className="code-line-content">{highlightCodeLine(line, lang)}</span>
+          </span>
+        ))}</code>
       </pre>
     </div>
   );
+}
+
+const HTML_LANGUAGES = new Set(["html", "xml", "svg", "jsx", "tsx"]);
+const CODE_TOKEN_RE = /(<!--.*?-->|<\/?[A-Za-z][^>]*>|\/\/.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|def|print|True|False|null|true|false|None|try|catch|throw)\b|\b\d+(?:\.\d+)?\b)/g;
+
+/** Colorize common tokens without parsing or injecting HTML from model output. */
+function highlightCodeLine(line: string, language: string): ReactNode[] {
+  const output: ReactNode[] = [];
+  const matcher = new RegExp(CODE_TOKEN_RE.source, "g");
+  let last = 0;
+  let index = 0;
+  let match: RegExpExecArray | null;
+  while ((match = matcher.exec(line))) {
+    if (match.index > last) output.push(line.slice(last, match.index));
+    const token = match[0];
+    const kind = HTML_LANGUAGES.has(language.toLowerCase()) && token.startsWith("<")
+      ? "tag"
+      : token.startsWith("//") || token.startsWith("<!--")
+        ? "comment"
+        : /^["'`]/.test(token)
+          ? "string"
+          : /^\d/.test(token)
+            ? "number"
+            : "keyword";
+    output.push(<span className={`code-token-${kind}`} key={index++}>{token}</span>);
+    last = matcher.lastIndex;
+  }
+  if (last < line.length) output.push(line.slice(last));
+  return output;
 }
 
 type Item = { indent: number; ordered: boolean; num: number; text: string; kids: Item[] };
@@ -138,7 +173,7 @@ function renderItems(list: Item[], key: string): ReactNode {
 
 const LI_RE = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
 const HR_RE = /^\s*([-*_])(\s*\1){2,}\s*$/;
-const FENCE_RE = /^\s*```\s*([\w+#.-]*)\s*$/;
+const FENCE_RE = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)\s*$/;
 const HEADING_RE = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 const splitRow = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
@@ -164,9 +199,11 @@ export function Markdown({ text }: { text: string }) {
     if (fence) {
       const buf: string[] = [];
       i++;
-      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) buf.push(lines[i++]);
-      i++;
-      blocks.push(<CodeBlock key={key} lang={fence[1]} code={buf.join("\n")} />);
+      const marker = fence[1];
+      const closeRe = new RegExp(`^ {0,3}${marker[0]}{${marker.length},}\\s*$`);
+      while (i < lines.length && !closeRe.test(lines[i])) buf.push(lines[i++]);
+      if (i < lines.length) i++;
+      blocks.push(<CodeBlock key={key} lang={fence[2]} code={buf.join("\n")} />);
       continue;
     }
 

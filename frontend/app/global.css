@@ -329,6 +329,17 @@ kbd {
   display: block; padding: 0; border: 0; background: transparent; color: var(--text);
   font-size: 13px; line-height: 1.6; white-space: pre;
 }
+.code-line { display: block; min-height: 1.6em; }
+.code-line-number {
+  display: inline-block; width: 3.5em; padding-right: 1.25em; color: rgba(235, 224, 216, 0.32);
+  text-align: right; user-select: none;
+}
+.code-line-content { color: #e9e3df; }
+.code-token-tag { color: #ff795f; }
+.code-token-string { color: #f2bd77; }
+.code-token-keyword { color: #ff9382; }
+.code-token-number { color: #e4b1ff; }
+.code-token-comment { color: #8f8985; font-style: italic; }
 
 /* ───────── welcome ───────── */
 .welcome { margin: auto; padding: 24px 0 40px; text-align: center; max-width: 720px; }
@@ -706,7 +717,8 @@ body::before, body::after { display: none; }
 .brand-text strong .root-word { color: #fff; }
 .brand-text strong .strike-word { color: var(--accent-hi); }
 .brand-text > span { margin-top: 7px; color: var(--text-2); font-size: 12px; letter-spacing: .025em; }
-.brand { gap: 13px; padding: 2px 3px 6px; }
+.brand { gap: 13px; padding: 2px 3px 18px; }
+.app-shell[data-collapsed="true"] .brand { padding: 0 0 18px; }
 .chat-view {
   background:
     radial-gradient(560px 340px at 58% -20%, rgba(116, 18, 14, 0.12), transparent 72%),

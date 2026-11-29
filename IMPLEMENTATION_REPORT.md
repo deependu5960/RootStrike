@@ -82,3 +82,9 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Verification: Next.js production static export **passed** on Windows. GitHub Actions run [46237853047](https://github.com/deependu5960/RootStrike/actions/runs/46237853047) for commit `4527d24` passed backend tests, Linux backend build, frontend export, Debian bundling, checksum generation, and artifact upload. It produced artifact `ROOTSTRIKE_0.1.0_amd64` (69,973,352 bytes).
 - Wordmark refinement: increased `RootStrike` to 34px with no flex gap, and changed the sidebar's initial state to collapsed. Ctrl/Cmd+B expands it for the current session. Next.js production static export **passed** after these changes.
 - Increased the vertical space between the sidebar brand and New conversation button in both expanded and collapsed layouts. Next.js production static export **passed**.
+
+## Code blocks and sidebar spacing (2026-11-29)
+
+- Updated the assistant Markdown renderer to recognize backtick and tilde fenced code blocks (including longer fences and blocks still streaming without a closing fence). Code blocks now show a language label, line numbers, basic syntax colors, horizontal scrolling, and a copy action that preserves the exact source. Model-provided HTML is rendered only as React text; it cannot execute in the chat.
+- Added extra vertical separation between the sidebar brand and New conversation button for both expanded and collapsed layouts.
+- Verification: `npm run build` in `frontend` **passed** twice, including TypeScript checks and static page generation. No provider API request was needed for this UI change.
