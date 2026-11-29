@@ -72,4 +72,4 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Removed the sidebar collapse button; the Ctrl/Cmd+B shortcut remains. The brand emblem is circular, the Alfa Slab One wordmark is larger, and the tagline below it was removed.
 - Removed the logo from the welcome/chat area and the `RS` header chip. Chat messages remain aligned as before, with no decorative brand avatars.
 - Shifted the interface from pink-red to darker ember red/orange accents. The chat panel and user messages use dark blurred glass surfaces with only a subtle warm glow.
-- Verification: Next.js production static export **passed** on Windows. Linux `.deb` packaging is triggered by the GitHub push and is pending.
+- Verification: Next.js production static export **passed** on Windows. GitHub Actions run [46235800558](https://github.com/deependu5960/RootStrike/actions/runs/46235800558) for commit `1b75e33` passed backend tests, Linux backend build, frontend export, Debian bundling, checksum generation, and artifact upload. It produced artifact `ROOTSTRIKE_0.1.0_amd64` (69,970,670 bytes).
