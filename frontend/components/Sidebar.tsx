@@ -10,14 +10,16 @@ const NAV: { id: View; icon: string; label: string }[] = [
 ];
 
 export default function Sidebar() {
-  const { view, setView, tasksCount, status, runAction } = useWorkspace();
-  const online = status.startsWith("Connected");
+  const { view, setView, tasksCount, runAction } = useWorkspace();
 
   return (
     <aside className="sidebar" aria-label="Primary navigation">
       <div className="brand">
         <div className="brand-mark"><img src="/rootstrike-logo.png" alt="ROOTSTRIKE" /></div>
-        <div className="brand-text"><strong aria-label="Rootstrike"><span className="root-word">Root</span><span className="strike-word">Strike</span></strong></div>
+        <div className="brand-text">
+          <strong aria-label="Rootstrike"><span className="root-word">Root</span><span className="strike-word">Strike</span></strong>
+          <span>Cyber Security Researcher</span>
+        </div>
       </div>
 
       <button className="new-chat" onClick={() => runAction("newConversation")} title="New conversation">
@@ -42,16 +44,9 @@ export default function Sidebar() {
       </nav>
 
       <div className="side-bottom">
-        <div className={`connection ${online ? "online" : ""}`} title={status}>
-          <b></b><span>Local controller</span><small>{status}</small>
-        </div>
         <button className="settings-link" onClick={() => runAction("openSettings")} title="Settings">
           <Icon name="settings" size={17} /><span>Settings</span>
         </button>
-        <div className="side-foot">
-          <div className="version">ROOTSTRIKE <span>0.1.0</span></div>
-          <div className="hint"><kbd>Ctrl</kbd><kbd>B</kbd></div>
-        </div>
       </div>
     </aside>
   );

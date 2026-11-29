@@ -23,6 +23,7 @@ function Message({ item, onApprove }: { item: any; onApprove: (item: any) => voi
   const content = String(item.content ?? "");
   return (
     <article className={`message ${isUser ? "user" : "assistant"} ${item.task ? "task" : ""}`}>
+      {!isUser && <div className="role"><img src="/rootstrike-logo.png" alt="" /></div>}
       <div className="message-main">
         {!isUser && <div className="meta">{item.kind === "task" ? "Assessment" : "Rootstrike"}</div>}
         <div className="body">{isUser ? <div className="plain">{content}</div> : <Markdown text={content} />}</div>
@@ -181,6 +182,7 @@ export default function Home() {
                 : messages.map((item, index) => <Message key={index} item={item} onApprove={approve} />)}
               {busy && (
                 <article className="message assistant">
+                  <div className="role"><img src="/rootstrike-logo.png" alt="" /></div>
                   <div className="message-main"><div className="typing"><i></i><i></i><i></i></div></div>
                 </article>
               )}

@@ -73,3 +73,10 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Removed the logo from the welcome/chat area and the `RS` header chip. Chat messages remain aligned as before, with no decorative brand avatars.
 - Shifted the interface from pink-red to darker ember red/orange accents. The chat panel and user messages use dark blurred glass surfaces with only a subtle warm glow.
 - Verification: Next.js production static export **passed** on Windows. GitHub Actions run [46235800558](https://github.com/deependu5960/RootStrike/actions/runs/46235800558) for commit `1b75e33` passed backend tests, Linux backend build, frontend export, Debian bundling, checksum generation, and artifact upload. It produced artifact `ROOTSTRIKE_0.1.0_amd64` (69,970,670 bytes).
+
+## Chat logo and sidebar correction (2026-11-29)
+
+- Restored the circular ROOTSTRIKE logo beside assistant replies and the assistant typing indicator; no `RS` chip or welcome-area logo was added.
+- Increased the sidebar emblem and Alfa Slab One wordmark, kept the `Cyber Security Researcher` line, and removed controller status and version/footer content so only Settings remains in the sidebar bottom area.
+- Changed the palette to dark glass black with stronger crimson flame accents.
+- Verification: Next.js production static export **passed** on Windows. Linux package workflow triggered by this push is pending.
