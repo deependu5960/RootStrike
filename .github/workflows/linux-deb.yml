@@ -55,8 +55,26 @@ jobs:
       - name: Build Linux backend executable
         run: python scripts/build_backend.py
 
-      - name: Build Next.js frontend and Debian package
-        run: npx tauri build --bundles deb
+      - name: Build Next.js static frontend
+        run: npm --prefix frontend run build
+
+      - name: Build Debian package
+        shell: bash
+        run: |
+          set +e
+          npx tauri build --bundles deb --verbose > /tmp/rootstrike-tauri-build.log 2>&1
+          result=$?
+          cat /tmp/rootstrike-tauri-build.log
+          exit "$result"
+
+      - name: Upload Tauri failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rootstrike-tauri-build-log
+          path: /tmp/rootstrike-tauri-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Name package and calculate checksum
         shell: bash
