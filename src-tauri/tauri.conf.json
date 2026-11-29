@@ -7,10 +7,10 @@
     "beforeDevCommand": "npm --prefix frontend run dev",
     "devUrl": "http://localhost:3000",
     "beforeBuildCommand": "npm --prefix frontend run build",
-    "frontendDist": "../frontend/out"
+    "frontendDist": "../frontend/.next-rootstrike"
   },
   "app": {
-    "windows": [{ "title": "ROOTSTRIKE — Autonomous Offensive Security Intelligence", "width": 1280, "height": 820, "minWidth": 760, "minHeight": 560, "backgroundColor": "#0d1117" }],
+    "windows": [{ "title": "ROOTSTRIKE — Autonomous Offensive Security Intelligence", "width": 1280, "height": 820, "minWidth": 760, "minHeight": 560, "backgroundColor": "#080608" }],
     "security": { "csp": "default-src 'self' http://127.0.0.1:8765; script-src 'self' 'unsafe-inline'; connect-src 'self' http://127.0.0.1:8765 ws://localhost:3000; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'" }
   },
   "bundle": {
