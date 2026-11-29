@@ -11,6 +11,7 @@ class Nmap(Adapter):
     description = "Service and version discovery against one explicitly scoped host."
     category = "discovery"
     risk = "high"
+    capabilities = ["service-detection", "port-discovery"]
     schema = {"type":"object","properties":{"target":{"type":"string"},"ports":{"type":"string","default":"1-1024"}},"required":["target"]}
     def detect(self):
         path = shutil.which("nmap")
@@ -24,6 +25,8 @@ class Nmap(Adapter):
         target = args.get("target", "")
         try: ipaddress.ip_address(target)
         except ValueError:
+            if __import__("re").fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", target):
+                raise ValueError("Target must be a valid single IP address or DNS hostname.")
             if len(target) > 253 or not all(part and len(part) <= 63 and part[0].isalnum() and part[-1].isalnum() and all(c.isalnum() or c == "-" for c in part) for part in target.rstrip(".").split(".")):
                 raise ValueError("Target must be a single valid IP address or DNS hostname.")
         ports = str(args.get("ports", "1-1024"))

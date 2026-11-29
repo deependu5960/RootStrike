@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 
 import { Icon } from "../components/icons";
 import { CopyButton, Markdown } from "../components/Markdown";
 import SettingsDialog from "../components/SettingsDialog";
+import WorkflowMonitor from "../components/WorkflowMonitor";
 import { useWorkspace } from "../components/workspace";
 
 const API = "http://127.0.0.1:8765/api";
@@ -18,7 +19,7 @@ const api = async (path: string, options: any = {}) => {
   return data;
 };
 
-function Message({ item, onApprove }: { item: any; onApprove: (item: any) => void }) {
+const Message = memo(function Message({ item, onApprove }: { item: any; onApprove: (item: any) => void }) {
   const isUser = item.role === "user";
   const content = String(item.content ?? "");
   return (
@@ -26,11 +27,12 @@ function Message({ item, onApprove }: { item: any; onApprove: (item: any) => voi
       {!isUser && <div className="role"><img src="/rootstrike-logo.png" alt="" /></div>}
       <div className="message-main">
         {!isUser && <div className="meta">{item.kind === "task" ? "Assessment" : "Rootstrike"}</div>}
-        <div className="body">{isUser ? <div className="plain">{content}</div> : <Markdown text={content} />}</div>
+        <div className="body">{isUser ? <div className="plain">{content}</div> : <><Markdown text={content} />{item.streaming && <i className="stream-caret" aria-label="Response streaming" />}</>}</div>
+        {item.interrupted && <div className="stream-interrupted">Generation stopped · partial reply saved locally</div>}
         {item.requires_approval && (
           <div className="approval-block">
             <button className="approval" disabled={item.busy} onClick={() => onApprove(item)}>
-              {item.busy ? "Starting local Nmap…" : "Approve scope & run Nmap"}
+              {item.busy ? "Starting approved assessment…" : "Approve scope & run assessment"}
             </button>
             <div className="meta">Execution starts only after your approval.</div>
           </div>
@@ -39,7 +41,7 @@ function Message({ item, onApprove }: { item: any; onApprove: (item: any) => voi
       </div>
     </article>
   );
-}
+});
 
 function Welcome({ onPrompt }: { onPrompt: (text: string) => void }) {
   const examples = [
@@ -76,9 +78,11 @@ export default function Home() {
   const [settings, setSettings] = useState<any>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const streamAbort = useRef<AbortController | null>(null);
+  const followConversation = useRef(true);
 
   const showToast = useCallback((text: string) => { setToast(text); window.setTimeout(() => setToast(""), 3000); }, []);
-  const loadHistory = useCallback(async () => setMessages(await api("/history")), []);
+  const loadHistory = useCallback(async () => setMessages((await api("/history")).map((item: any) => ({ ...item, interrupted: item.kind === "interrupted" }))), []);
   const loadTasks = useCallback(async () => setTasks(await api("/tasks")), []);
   const loadTools = useCallback(async () => setTools(await api("/tools")), []);
 
@@ -110,10 +114,11 @@ export default function Home() {
   useEffect(() => { setTasksCount(tasks.length); }, [tasks.length, setTasksCount]);
   useEffect(() => {
     const container = messagesRef.current;
-    if (!container) return;
+    if (!container || !followConversation.current) return;
     const frame = window.requestAnimationFrame(() => {
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      container.scrollTo({ top: container.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
+      const streaming = messages[messages.length - 1]?.streaming;
+      container.scrollTo({ top: container.scrollHeight, behavior: reduceMotion || streaming ? "auto" : "smooth" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [messages]);
@@ -126,21 +131,65 @@ export default function Home() {
 
   const send = async (text: string = prompt) => {
     const value = text.trim(); if (!value || busy) return;
-    setPrompt(""); setBusy(true); setMessages((old) => [...old, { role: "user", content: value }]);
+    setPrompt(""); setBusy(true);
+    const localId = `stream-${Date.now()}`;
+    const abort = new AbortController(); streamAbort.current = abort;
+    setMessages((old) => [...old, { role: "user", content: value }, { id: localId, role: "assistant", content: "", kind: "chat", streaming: true }]);
     try {
-      const result = await api("/chat", { method: "POST", body: JSON.stringify({ message: value }) });
-      setMessages((old) => [...old, { role: "assistant", content: result.answer, kind: result.requires_approval ? "task" : "chat", assessment_id: result.assessment_id, requires_approval: result.requires_approval }]);
-      await loadTasks();
-    }
-    catch (error: any) { setMessages((old) => [...old, { role: "assistant", content: error.message }]); }
-    finally { setBusy(false); }
+      const response = await fetch(`${API}/chat/stream`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: value, stream_id: localId }), signal: abort.signal });
+      if (!response.ok) {
+        const failure = await response.json();
+        throw new Error(failure.detail || `Request failed (${response.status})`);
+      }
+      if (!response.body) throw new Error("Streaming response is unavailable in this desktop webview.");
+      const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
+      const consume = (frame: string) => {
+        const lines = frame.split("\n");
+        const type = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
+        const dataText = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
+        if (!type || !dataText) return;
+        const data = JSON.parse(dataText);
+        if (type === "content_delta") setMessages((old) => old.map((item) => item.id === localId ? { ...item, content: item.content + String(data.text || "") } : item));
+        if (type === "provider_error") setMessages((old) => old.map((item) => item.id === localId ? { ...item, content: item.content || String(data.message || "Provider request failed"), kind: item.content ? item.kind : "error", streaming: false } : item));
+        if (type === "stream_cancelled") setMessages((old) => old.map((item) => item.id === localId ? { ...item, streaming: false, interrupted: true } : item));
+        if (type === "message_complete") {
+          setMessages((old) => old.map((item) => item.id === localId ? { ...item, streaming: false, kind: data.requires_approval ? "task" : item.kind, assessment_id: data.assessment_id, requires_approval: data.requires_approval } : item));
+          if (data.requires_approval) loadTasks().catch(() => undefined);
+        }
+      };
+      while (true) {
+        const { value: chunk, done } = await reader.read();
+        buffer += decoder.decode(chunk || new Uint8Array(), { stream: !done }).replace(/\r\n/g, "\n");
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) >= 0) { consume(buffer.slice(0, boundary)); buffer = buffer.slice(boundary + 2); }
+        if (done) break;
+      }
+      if (buffer.trim()) consume(buffer);
+    } catch (error: any) {
+      if (error.name === "AbortError") {
+        setMessages((old) => old.map((item) => item.id === localId ? { ...item, streaming: false, interrupted: true } : item));
+      } else {
+        setMessages((old) => old.map((item) => item.id === localId ? { ...item, content: item.content || error.message, kind: item.content ? item.kind : "error", streaming: false } : item));
+      }
+    } finally { streamAbort.current = null; setBusy(false); }
   };
 
-  const approve = async (item: any) => {
+  const stopResponse = async () => {
+    const localId = String(messages[messages.length - 1]?.id || "");
+    if (!localId.startsWith("stream-") || !streamAbort.current) return;
+    try {
+      const response = await fetch(`${API}/chat/stream/${encodeURIComponent(localId)}/cancel`, { method: "POST" });
+      if (!response.ok) throw new Error("The active response could not be cancelled.");
+    } catch {
+      streamAbort.current.abort();
+    }
+  };
+
+  const approve = useCallback(async (item: any) => {
     setMessages((old) => old.map((x) => x === item ? { ...x, busy: true } : x));
     try {
       const result = await api(`/assessments/${item.assessment_id}/approve`, { method: "POST", body: "{}" });
-      setMessages((old) => old.map((x) => x.assessment_id === item.assessment_id ? { ...x, busy: false, requires_approval: false, content: `${x.content}\n\nNmap execution status: ${result.status}.` } : x));
+      setMessages((old) => old.map((x) => x.assessment_id === item.assessment_id ? { ...x, busy: false, requires_approval: false, content: `${x.content}\n\nFirst step status: ${result.status}. Watch the Assessments tab for subsequent result-driven steps.` } : x));
       showToast("Approved execution recorded.");
       await loadTasks();
     }
@@ -148,7 +197,7 @@ export default function Home() {
       setMessages((old) => old.map((x) => x.assessment_id === item.assessment_id ? { ...x, busy: false } : x));
       showToast(error.message);
     }
-  };
+  }, [loadTasks, showToast]);
 
   const newConversation = async () => {
     try { await api("/conversations", { method: "POST", body: "{}" }); setMessages([]); setView("chat"); showToast("New local conversation created."); }
@@ -183,12 +232,12 @@ export default function Home() {
 
       {view === "chat" && (
         <section className="view chat-view">
-          <div className="messages" ref={messagesRef}>
+          <div className="messages" ref={messagesRef} onScroll={(event) => { const el = event.currentTarget; followConversation.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120; }}>
             <div className="messages-inner">
               {messages.length === 0
                 ? <Welcome onPrompt={send} />
                 : messages.map((item, index) => <Message key={index} item={item} onApprove={approve} />)}
-              {busy && (
+              {busy && messages[messages.length - 1]?.role !== "assistant" && (
                 <article className="message assistant">
                   <div className="role"><img src="/rootstrike-logo.png" alt="" /></div>
                   <div className="message-main"><div className="typing"><i></i><i></i><i></i></div></div>
@@ -206,7 +255,7 @@ export default function Home() {
                 onChange={(event) => setPrompt(event.target.value)}
                 onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); send(); } }}
               />
-              <button onClick={() => send()} disabled={busy || !prompt.trim()} aria-label="Send message"><Icon name="send" size={18} /></button>
+              <button onClick={() => busy ? stopResponse() : send()} disabled={!busy && !prompt.trim()} aria-label={busy ? "Stop response" : "Send message"}>{busy ? <Icon name="close" size={18} /> : <Icon name="send" size={18} />}</button>
             </div>
             <div className="composer-foot">
               <span><i></i> Conversation is local to this device</span>
@@ -217,31 +266,7 @@ export default function Home() {
       )}
 
       {view === "tasks" && (
-        <section className="view panel-view">
-          <div className="panel-heading">
-            <div>
-              <div className="eyebrow">Execution history</div>
-              <h1>Assessments</h1>
-              <p>Review scope, status, tool activity, and captured evidence.</p>
-            </div>
-            <button className="outline" onClick={() => loadTasks().catch((error) => showToast(error.message))}><Icon name="refresh" size={14} /> Refresh</button>
-          </div>
-          <div className="cards">
-            {tasks.length ? tasks.map((task) => (
-              <article className="card" key={task.id}>
-                <span className="badge">{task.status}</span>
-                <h3>{task.target}</h3>
-                <p>{task.objective}</p>
-                <p>Task #{task.id}{task.tool_name ? ` · ${task.tool_name} ${task.execution_status || ""}` : ""}</p>
-                {task.parsed_json && <details><summary>Parsed results</summary><pre>{JSON.stringify(JSON.parse(task.parsed_json), null, 2)}</pre></details>}
-                {task.evidence_ids && <p>Evidence: {task.evidence_ids.split(",").map((id: string) => <a key={id} href={`${API}/evidence/${id}`} target="_blank" rel="noreferrer">execution log </a>)}</p>}
-                {task.error && <p>{task.error}</p>}
-              </article>
-            )) : (
-              <article className="card"><h3>No assessments yet</h3><p>Request an authorized assessment in chat to review a proposed task.</p></article>
-            )}
-          </div>
-        </section>
+        <WorkflowMonitor />
       )}
 
       {view === "tools" && (
@@ -264,7 +289,7 @@ export default function Home() {
                 <p>{tool.risk} risk · {tool.output_format}</p>
                 {tool.installed
                   ? <label><input type="checkbox" checked={tool.enabled} onChange={(event) => toggleTool(tool, event.target.checked)} /> Enabled for approved tasks</label>
-                  : <p>Debian/Ubuntu: <code>sudo apt install nmap</code></p>}
+                  : <p>{tool.install_guidance || "Install this tool locally, then refresh the registry."}</p>}
               </article>
             ))}
           </div>

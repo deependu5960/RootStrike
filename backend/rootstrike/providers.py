@@ -125,3 +125,22 @@ def chat(config: dict[str, Any], messages: list[dict[str, str]], timeout: int = 
         if text:
             return text
     raise ProviderError("The selected model returned an empty or unsupported response.")
+
+
+def stream_chat(config: dict[str, Any], messages: list[dict[str, str]]):
+    """Yield genuine incremental text chunks from the selected LangChain model."""
+    model = _build_model(config)
+    role_aliases = {"user": "human", "assistant": "ai"}
+    normalized = [(role_aliases.get(item["role"], item["role"]), item["content"]) for item in messages]
+    try:
+        for chunk in model.stream(normalized):
+            content = getattr(chunk, "content", "")
+            if isinstance(content, str):
+                if content:
+                    yield content
+            elif isinstance(content, list):
+                for part in content:
+                    if isinstance(part, dict) and part.get("type") == "text" and part.get("text"):
+                        yield str(part["text"])
+    except Exception as exc:
+        raise ProviderError(_friendly_request_error(config["provider"], config["model"], exc)) from exc

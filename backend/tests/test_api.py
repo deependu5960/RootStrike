@@ -31,6 +31,22 @@ class ApiTests(unittest.TestCase):
         history = self.client.get("/api/history").json()
         self.assertEqual([message["role"] for message in history[-2:]], ["user", "assistant"])
 
+    def test_assessment_workflow_snapshot_and_global_monitor_routes(self):
+        proposal = self.client.post("/api/chat", json={"message": "Scan authorized target example.com"}).json()
+        self.assertTrue(proposal["requires_approval"])
+        graph = self.client.get(f"/api/assessments/{proposal['assessment_id']}/workflow").json()
+        self.assertEqual(graph["assessment"]["status"], "awaiting_approval")
+        self.assertTrue(any(node["kind"] == "tool" and node["status"] == "blocked" for node in graph["nodes"]))
+        overview = self.client.get("/api/workflow/overview").json()
+        self.assertEqual(overview["waiting_approval_count"], 1)
+
+    def test_chat_stream_endpoint_returns_provider_native_sse_events(self):
+        response = self.client.post("/api/chat/stream", json={"message": "Hello"})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["content-type"].startswith("text/event-stream"))
+        self.assertIn("event: message_start", response.text)
+        self.assertIn("event: provider_error", response.text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,12 +1,14 @@
 """FastAPI service owned by the ROOTSTRIKE desktop process."""
 from __future__ import annotations
 
+import asyncio
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 
 from .controller import Controller
 from .db import Database
@@ -56,6 +58,44 @@ def create_app(db: Database | None = None, controller: Controller | None = None)
     def tasks():
         return agent.tasks()
 
+    @app.get("/api/workflow/overview")
+    def workflow_overview():
+        return agent.workflow_overview()
+
+    @app.get("/api/assessments/{assessment_id}/workflow")
+    def assessment_workflow(assessment_id: int):
+        try:
+            return agent.workflow_snapshot(assessment_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/assessments/{assessment_id}/report")
+    def assessment_report(assessment_id: int):
+        row = database.one("SELECT content,report_json,generated_by,created_at FROM assessment_reports WHERE assessment_id=?", (assessment_id,))
+        if not row:
+            raise HTTPException(status_code=404, detail="Assessment report is not available yet")
+        return PlainTextResponse(row["content"], headers={"Content-Disposition": f'attachment; filename="ROOTSTRIKE_assessment_{assessment_id}.md"', "X-Report-Generated-By": row["generated_by"]})
+
+    @app.get("/api/events/stream")
+    async def workflow_event_stream(request: Request, assessment_id: int | None = None, after_id: int = 0):
+        header_cursor = request.headers.get("last-event-id")
+        if header_cursor and header_cursor.isdigit():
+            after_id = max(after_id, int(header_cursor))
+
+        async def events():
+            cursor = after_id
+            while not await request.is_disconnected():
+                rows = await asyncio.to_thread(agent.workflow_events, assessment_id, cursor, 200)
+                if rows:
+                    for row in rows:
+                        cursor = row["id"]
+                        yield f"id: {cursor}\nevent: {row['event_type']}\ndata: {json.dumps(row, separators=(',', ':'))}\n\n"
+                else:
+                    yield ": keep-alive\n\n"
+                    await asyncio.sleep(0.6)
+
+        return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     @app.get("/api/tools")
     def tools():
         return manager.refresh(database)
@@ -77,6 +117,24 @@ def create_app(db: Database | None = None, controller: Controller | None = None)
             return agent.respond(str(payload.get("message", ""))[:10000])
         except ProviderError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    @app.post("/api/chat/stream")
+    def chat_stream(payload: dict):
+        text = str(payload.get("message", ""))[:10000]
+        stream_id = str(payload.get("stream_id", ""))[:100]
+
+        def encode_events():
+            for item in agent.stream_response(text, stream_id or None):
+                yield f"event: {item['event']}\ndata: {json.dumps(item['data'], separators=(',', ':'))}\n\n"
+
+        return StreamingResponse(encode_events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+    @app.post("/api/chat/stream/{stream_id}/cancel")
+    def cancel_chat_stream(stream_id: str):
+        try:
+            return agent.cancel_chat_stream(stream_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @app.post("/api/conversations", status_code=201)
     def new_conversation():

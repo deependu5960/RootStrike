@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from rootstrike.providers import ProviderError, chat, provider_catalog
+from rootstrike.providers import ProviderError, chat, provider_catalog, stream_chat
 
 
 class ProviderTests(unittest.TestCase):
@@ -44,6 +44,20 @@ class ProviderTests(unittest.TestCase):
             ("human", "Question"),
             ("ai", "Earlier answer"),
         ])
+
+    def test_stream_chat_uses_provider_stream_without_collecting_invocation(self):
+        class Chunk:
+            def __init__(self, content): self.content = content
+        class FakeModel:
+            def stream(self, messages):
+                self.messages = messages
+                yield Chunk("first ")
+                yield Chunk("second")
+        model = FakeModel()
+        with patch("rootstrike.providers._build_model", return_value=model):
+            chunks = list(stream_chat({"provider": "deepseek"}, [{"role": "user", "content": "Hi"}]))
+        self.assertEqual(chunks, ["first ", "second"])
+        self.assertEqual(model.messages, [("human", "Hi")])
 
     def test_openai_credit_exhaustion_has_clear_recovery_message(self):
         class FakeModel:

@@ -14,6 +14,7 @@ class Adapter:
     description = ""
     category = "security"
     risk = "high"
+    capabilities: list[str] = []
     schema: dict[str, Any] = {"type": "object", "properties": {}, "required": []}
     def detect(self) -> tuple[str | None, str | None]:
         raise NotImplementedError

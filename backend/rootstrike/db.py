@@ -43,6 +43,15 @@ class Database:
         CREATE TABLE IF NOT EXISTS evidence(id INTEGER PRIMARY KEY, execution_id INTEGER NOT NULL REFERENCES executions(id), path TEXT NOT NULL, sha256 TEXT NOT NULL, media_type TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         INSERT OR IGNORE INTO schema_migrations(version) VALUES(1);
+        CREATE TABLE IF NOT EXISTS workflow_nodes(id TEXT PRIMARY KEY, assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE, kind TEXT NOT NULL, label TEXT NOT NULL, phase TEXT NOT NULL, status TEXT NOT NULL, tool_name TEXT, operation TEXT, target TEXT, description TEXT NOT NULL DEFAULT '', arguments_json TEXT, started_at TEXT, finished_at TEXT, result_json TEXT, stdout TEXT, stderr TEXT, execution_id INTEGER REFERENCES executions(id), error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE IF NOT EXISTS workflow_edges(id INTEGER PRIMARY KEY, assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE, source_id TEXT NOT NULL REFERENCES workflow_nodes(id) ON DELETE CASCADE, target_id TEXT NOT NULL REFERENCES workflow_nodes(id) ON DELETE CASCADE, relation TEXT NOT NULL DEFAULT 'depends_on', UNIQUE(source_id,target_id,relation));
+        CREATE TABLE IF NOT EXISTS workflow_events(id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE, event_type TEXT NOT NULL, node_id TEXT, payload_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE INDEX IF NOT EXISTS workflow_events_assessment_id_idx ON workflow_events(assessment_id,id);
+        INSERT OR IGNORE INTO schema_migrations(version) VALUES(2);
+        CREATE TABLE IF NOT EXISTS findings(id INTEGER PRIMARY KEY, assessment_id INTEGER NOT NULL REFERENCES assessments(id) ON DELETE CASCADE, execution_id INTEGER REFERENCES executions(id), workflow_node_id TEXT, title TEXT NOT NULL, severity TEXT NOT NULL, matched_at TEXT, verification_status TEXT NOT NULL DEFAULT 'candidate', data_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        CREATE INDEX IF NOT EXISTS findings_assessment_id_idx ON findings(assessment_id,id);
+        CREATE TABLE IF NOT EXISTS assessment_reports(assessment_id INTEGER PRIMARY KEY REFERENCES assessments(id) ON DELETE CASCADE, content TEXT NOT NULL, report_json TEXT NOT NULL, generated_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+        INSERT OR IGNORE INTO schema_migrations(version) VALUES(3);
         """)
         self.conn.commit()
 
