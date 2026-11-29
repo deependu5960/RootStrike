@@ -919,3 +919,35 @@ body::before, body::after { display: none; }
     border-right: 0;
   }
 }
+
+/* Smooth, contained conversation scrolling and a viewport-aware editor viewport. */
+.messages {
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
+  scroll-padding-block: 20px;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+}
+.code-block { width: 100%; max-width: 100%; min-width: 0; }
+.code-head { flex-wrap: wrap; row-gap: 6px; }
+.code-file-tab { min-width: 0; flex-wrap: wrap; }
+.code-editor-surface { width: 100%; max-width: 100%; min-width: 0; max-height: min(56dvh, 440px); overflow: hidden; }
+.code-gutter { min-width: 0; height: 100%; min-height: 0; overflow: hidden; overscroll-behavior: contain; }
+.code-editor-input {
+  width: 100%; min-width: 0; max-width: 100%; max-height: min(54dvh, 410px);
+  overscroll-behavior: auto; scrollbar-gutter: stable; -webkit-overflow-scrolling: touch;
+  font-size: clamp(12px, 1.1vw, 13px);
+}
+.code-editor-input::-webkit-scrollbar:horizontal { height: 8px; }
+.code-editor-input::-webkit-scrollbar-thumb { background: #464044; border-radius: 8px; }
+.code-editor-foot { flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .code-editor-surface { grid-template-columns: 38px minmax(0, 1fr); max-height: min(58dvh, 410px); }
+  .code-editor-input { max-height: min(56dvh, 380px); padding-inline: 11px; }
+  .code-gutter span { padding-right: 9px; }
+  .code-editor-foot { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .messages { scroll-behavior: auto; }
+}

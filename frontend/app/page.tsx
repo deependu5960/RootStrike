@@ -74,7 +74,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
   const [settings, setSettings] = useState<any>(null);
-  const messageEnd = useRef<HTMLDivElement | null>(null);
+  const messagesRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const showToast = useCallback((text: string) => { setToast(text); window.setTimeout(() => setToast(""), 3000); }, []);
@@ -108,7 +108,15 @@ export default function Home() {
   }, [view, loadTasks, loadTools, showToast]);
 
   useEffect(() => { setTasksCount(tasks.length); }, [tasks.length, setTasksCount]);
-  useEffect(() => { messageEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, busy]);
+  useEffect(() => {
+    const container = messagesRef.current;
+    if (!container) return;
+    const frame = window.requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      container.scrollTo({ top: container.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [messages]);
   useEffect(() => {
     const el = inputRef.current;
     if (!el) return;
@@ -175,7 +183,7 @@ export default function Home() {
 
       {view === "chat" && (
         <section className="view chat-view">
-          <div className="messages">
+          <div className="messages" ref={messagesRef}>
             <div className="messages-inner">
               {messages.length === 0
                 ? <Welcome onPrompt={send} />
@@ -186,7 +194,6 @@ export default function Home() {
                   <div className="message-main"><div className="typing"><i></i><i></i><i></i></div></div>
                 </article>
               )}
-              <div ref={messageEnd} />
             </div>
           </div>
           <div className="composer-wrap">

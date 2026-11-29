@@ -110,3 +110,9 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Removed the vertical sidebar divider and top-header bottom rule. Restored translucent blurred glass on the sidebar, collapsed rail, navigation/settings groups, and chat panel, with a faint black/crimson ambient canvas so the glass remains visible.
 - Kept the latest reference palette, the current page structure, and the collapsed-on-launch behavior.
 - Verification: `git diff --check` **passed**. CSS-only change; no chat or editor component behavior changed.
+
+## Chat scrolling and responsive code editor (2026-11-29)
+
+- Chat auto-scroll now targets the conversation scroller directly after message updates, coalesces rapid layout updates in one animation frame, and respects reduced-motion preferences. Added contained vertical overscroll and stable scrollbar spacing.
+- Constrained the code editor to the available message width and viewport height, retained horizontal source scrolling, improved narrow-screen gutter sizing, and allowed the editor header/footer to wrap without clipping. The gutter continues to follow editor vertical scrolling.
+- Verification: `git diff --check` **passed**. No test suite or production build was run for this CSS/scroll refinement.
