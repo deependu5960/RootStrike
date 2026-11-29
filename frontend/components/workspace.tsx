@@ -26,33 +26,17 @@ export function useWorkspace() {
   return value;
 }
 
-const STORAGE_KEY = "rootstrike.sidebar.collapsed";
-
 /** Owns the app shell (sidebar + main grid), the Ctrl/Cmd+B shortcut and the state
  *  shared between the sidebar (rendered in layout.tsx) and the page. */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<View>("chat");
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [tasksCount, setTasksCount] = useState(0);
   const [status, setStatus] = useState("Connecting");
   const actions = useRef<Actions>({});
 
-  // restore the saved sidebar state; start collapsed on small screens
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved !== null) setCollapsed(saved === "1");
-    } catch {}
-    if (window.matchMedia("(max-width: 860px)").matches) setCollapsed(true);
-  }, []);
-
-  const toggleSidebar = useCallback(() => {
-    setCollapsed((previous) => {
-      const next = !previous;
-      try { window.localStorage.setItem(STORAGE_KEY, next ? "1" : "0"); } catch {}
-      return next;
-    });
-  }, []);
+  // Start collapsed each launch; Ctrl/Cmd+B toggles it for the current session.
+  const toggleSidebar = useCallback(() => setCollapsed((previous) => !previous), []);
 
   // Ctrl+B (Cmd+B on macOS) toggles the sidebar
   useEffect(() => {

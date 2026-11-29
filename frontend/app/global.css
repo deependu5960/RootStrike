@@ -16,7 +16,7 @@
   --accent-glow: rgba(190, 17, 24, 0.34);
   --ok: #4fae7f;
   --radius: 14px;
-  --sidebar-w: 304px;
+  --sidebar-w: 320px;
   --font: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --brand-font: 'Alfa Slab One', Georgia, serif;
   --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
@@ -700,8 +700,8 @@ body::before, body::after { display: none; }
 }
 .brand-mark img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .brand-text strong {
-  display: flex; gap: 4px; font-family: var(--brand-font); font-size: 30px;
-  font-weight: 400; line-height: 1.08; letter-spacing: 0.01em; white-space: nowrap;
+  display: flex; gap: 0; font-family: var(--brand-font); font-size: 34px;
+  font-weight: 400; line-height: 1.08; letter-spacing: -0.035em; white-space: nowrap;
 }
 .brand-text strong .root-word { color: #fff; }
 .brand-text strong .strike-word { color: var(--accent-hi); }
@@ -725,7 +725,7 @@ body::before, body::after { display: none; }
 
 @media (max-width: 860px) {
   .brand-mark { width: 56px; height: 56px; }
-  .brand-text strong { font-size: 25px; }
+  .brand-text strong { font-size: 27px; }
 }
 
 .role {
