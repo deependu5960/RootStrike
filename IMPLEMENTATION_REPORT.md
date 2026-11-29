@@ -66,3 +66,10 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Verification: `npm ci --dry-run --ignore-scripts --offline` and the Next.js production static export **passed** on Windows. The export contains the supplied logo and bundled Alfa Slab One font.
 - GitHub Actions identified that `src-tauri/icons/icon.png` was RGB rather than RGBA, which Tauri rejects. Regenerated the Tauri icon from the supplied logo as a 512×512 PNG with four channels and verified `hasAlpha: true`.
 - GitHub Actions run [46233664094](https://github.com/deependu5960/RootStrike/actions/runs/46233664094) for commit `cba4ce4` passed backend tests, Linux backend build, Next.js static export, Tauri Debian bundling, checksum generation, and artifact upload. It produced artifact `ROOTSTRIKE_0.1.0_amd64` (69,973,074 bytes) with the `.deb` package and SHA256 file.
+
+## Sidebar and chat visual refinement (2026-11-29)
+
+- Removed the sidebar collapse button; the Ctrl/Cmd+B shortcut remains. The brand emblem is circular, the Alfa Slab One wordmark is larger, and the tagline below it was removed.
+- Removed the logo from the welcome/chat area and the `RS` header chip. Chat messages remain aligned as before, with no decorative brand avatars.
+- Shifted the interface from pink-red to darker ember red/orange accents. The chat panel and user messages use dark blurred glass surfaces with only a subtle warm glow.
+- Verification: Next.js production static export **passed** on Windows. Linux `.deb` packaging is triggered by the GitHub push and is pending.

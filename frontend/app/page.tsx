@@ -23,7 +23,6 @@ function Message({ item, onApprove }: { item: any; onApprove: (item: any) => voi
   const content = String(item.content ?? "");
   return (
     <article className={`message ${isUser ? "user" : "assistant"} ${item.task ? "task" : ""}`}>
-      {!isUser && <div className="role"><img src="/rootstrike-logo.png" alt="" /></div>}
       <div className="message-main">
         {!isUser && <div className="meta">{item.kind === "task" ? "Assessment" : "Rootstrike"}</div>}
         <div className="body">{isUser ? <div className="plain">{content}</div> : <Markdown text={content} />}</div>
@@ -49,7 +48,6 @@ function Welcome({ onPrompt }: { onPrompt: (text: string) => void }) {
   ];
   return (
     <div className="welcome">
-      <div className="welcome-logo"><img src="/rootstrike-logo.png" alt="ROOTSTRIKE" /></div>
       <div className="eyebrow"><Icon name="shield" size={14} /> Security intelligence, on your terms</div>
       <h1>What are you<br /><span>investigating?</span></h1>
       <p>Ask a security question or describe an authorized assessment. ROOTSTRIKE keeps conversation and execution separate.</p>
@@ -171,7 +169,6 @@ export default function Home() {
         </div>
         <div className="top-actions">
           <div className="mode-chip"><Icon name="activity" size={14} /> Strategic + operational</div>
-          <button className="avatar" title="Local session">RS</button>
         </div>
       </header>
 
@@ -184,7 +181,6 @@ export default function Home() {
                 : messages.map((item, index) => <Message key={index} item={item} onApprove={approve} />)}
               {busy && (
                 <article className="message assistant">
-                  <div className="role"><img src="/rootstrike-logo.png" alt="" /></div>
                   <div className="message-main"><div className="typing"><i></i><i></i><i></i></div></div>
                 </article>
               )}
