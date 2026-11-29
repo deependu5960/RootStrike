@@ -104,3 +104,9 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Applied the supplied ROOTSTRIKE reference palette to the workspace: black canvas and sidebar, fine neutral borders, charcoal navigation and chat bubbles, restrained red active-state and send accents, and matching black code editor/settings surfaces.
 - Tuned expanded and compact sidebar logo sizing to 29px and 24px respectively, kept `RootStrike` joined, and retained the subtitle. The collapsed-on-launch behavior remains as previously requested; the logo mark is sized to fit the collapsed rail.
 - Verification: `git diff --check` **passed**. This change is CSS-only; no application logic or generated chat content was changed. GitHub Actions will provide the Linux package build after push.
+
+## Glass layout restoration (2026-11-29)
+
+- Removed the vertical sidebar divider and top-header bottom rule. Restored translucent blurred glass on the sidebar, collapsed rail, navigation/settings groups, and chat panel, with a faint black/crimson ambient canvas so the glass remains visible.
+- Kept the latest reference palette, the current page structure, and the collapsed-on-launch behavior.
+- Verification: `git diff --check` **passed**. CSS-only change; no chat or editor component behavior changed.
