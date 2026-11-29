@@ -140,3 +140,8 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Added a compact chevron in the sidebar brand area. It calls the shared collapsed state; the arrow flips to indicate expand/collapse. Ctrl+B remains supported and now ignores text inputs, selects, and contenteditable areas. The initial collapsed state is unchanged.
 - Replaced Alfa Slab One with the locally bundled Black Ops One font for the joined `RootStrike` wordmark; retained white `Root`, red `Strike`, and the subtitle.
 - Verification: `npx tsc --noEmit` and `git diff --check` **passed**. Webpack production export was attempted but Windows OneDrive blocked file creation with `EPERM` at `frontend/.next/static/chunks/next/dist`; Linux packaging remains to be checked by GitHub Actions.
+
+## Collapsed sidebar arrow placement (2026-11-29)
+
+- Repositioned the collapse/expand chevron to the right edge beside the logo only in the collapsed rail. The expanded brand-row placement and shared toggle behavior are unchanged.
+- Verification: CSS-only adjustment; `git diff --check` **passed**.

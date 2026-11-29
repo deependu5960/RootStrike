@@ -884,7 +884,10 @@ body::before, body::after { display: none; }
 }
 .sidebar-toggle:hover { color: #fff; border-color: rgba(255, 20, 41, .55); background: rgba(255, 20, 41, .12); }
 .sidebar-toggle svg { transition: transform .14s ease-out; }
-.app-shell[data-collapsed="true"] .sidebar-toggle { margin-left: 0; }
+.app-shell[data-collapsed="true"] .brand { position: relative; }
+.app-shell[data-collapsed="true"] .sidebar-toggle {
+  position: absolute; top: 54px; right: -6px; z-index: 3; margin: 0;
+}
 .app-shell[data-collapsed="true"] .sidebar-toggle svg { transform: rotate(180deg); }
 .settings-link { border-color: transparent; background: transparent; box-shadow: none; }
 .settings-link:hover { background: rgba(255, 255, 255, .045); }
