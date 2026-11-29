@@ -98,3 +98,9 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 - Fenced assistant code now renders in an editable multiline code editor surface with a language badge, line-number gutter, horizontal scrolling, and Tab indentation. Copy copies the edited source. The editor does not execute code or treat generated HTML as page markup.
 - Verification: TypeScript `npx tsc --noEmit` **passed**. A full Webpack production build completed successfully before the final Tab-key behavior was added. Later rebuilds compiled and passed TypeScript but failed during prerender/output cleanup with Windows OneDrive `EPERM` errors while unlinking `frontend/.next/server/app/_not-found.segments/_not-found`; the final Tab change is covered by the clean TypeScript check. Linux packaging remains to be checked by GitHub Actions after this commit.
+
+## Black and red reference theme (2026-11-29)
+
+- Applied the supplied ROOTSTRIKE reference palette to the workspace: black canvas and sidebar, fine neutral borders, charcoal navigation and chat bubbles, restrained red active-state and send accents, and matching black code editor/settings surfaces.
+- Tuned expanded and compact sidebar logo sizing to 29px and 24px respectively, kept `RootStrike` joined, and retained the subtitle. The collapsed-on-launch behavior remains as previously requested; the logo mark is sized to fit the collapsed rail.
+- Verification: `git diff --check` **passed**. This change is CSS-only; no application logic or generated chat content was changed. GitHub Actions will provide the Linux package build after push.
