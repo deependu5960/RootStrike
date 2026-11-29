@@ -876,25 +876,11 @@ body::before, body::after { display: none; }
 .app-shell { background: #080809; }
 .main { background: #080809; }
 .sidebar { background: rgba(8, 8, 9, .88); border-right: 0; box-shadow: none; }
-.sidebar-toggle {
-  display: grid; place-items: center; flex: 0 0 26px; width: 26px; height: 26px;
-  margin-left: auto; border: 1px solid rgba(255, 255, 255, .1); border-radius: 50%;
-  color: #b8b8b8; background: rgba(255, 255, 255, .035);
-  transition: color .14s, background-color .14s, border-color .14s;
-}
-.sidebar-toggle:hover { color: #fff; border-color: rgba(255, 20, 41, .55); background: rgba(255, 20, 41, .12); }
-.sidebar-toggle svg { transition: transform .14s ease-out; }
-.app-shell[data-collapsed="true"] .brand { position: relative; }
-.app-shell[data-collapsed="true"] .sidebar-toggle {
-  position: absolute; top: 54px; right: -6px; z-index: 3; margin: 0;
-}
-.app-shell[data-collapsed="true"] .sidebar-toggle svg { transform: rotate(180deg); }
 .settings-link { border-color: transparent; background: transparent; box-shadow: none; }
 .settings-link:hover { background: rgba(255, 255, 255, .045); }
 .app-shell[data-collapsed="true"] .settings-link { border-color: transparent; background: transparent; }
 @media (max-width: 860px) {
   .brand-text strong { font-size: 22px; }
-  .sidebar-toggle { flex-basis: 24px; width: 24px; height: 24px; }
 }
 
 /* Restore the earlier glass layout without divider rules. */

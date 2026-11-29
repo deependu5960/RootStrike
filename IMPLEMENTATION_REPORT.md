@@ -145,3 +145,8 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 - Repositioned the collapse/expand chevron to the right edge beside the logo only in the collapsed rail. The expanded brand-row placement and shared toggle behavior are unchanged.
 - Verification: CSS-only adjustment; `git diff --check` **passed**.
+
+## Sidebar control correction (2026-11-29)
+
+- Removed the sidebar chevron entirely per the user's correction. Ctrl+B / Cmd+B is the only collapse control and continues to ignore text-entry fields.
+- Verification: `npx tsc --noEmit` and `git diff --check` **passed**.
