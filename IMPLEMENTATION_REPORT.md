@@ -133,3 +133,10 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 - Removed the 260ms `grid-template-columns` animation from the app shell. Ctrl+B now changes the sidebar width without repeatedly relaying out the full chat during the transition, which avoids the stutter caused by grid reflow alongside WebKitGTK glass effects on Linux.
 - Verification: CSS-only change; `git diff --check` **passed**. No app logic changed.
+
+## Unified shell, sidebar arrow, and Black Ops One (2026-11-29)
+
+- Unified the app canvas and sidebar base to the same near-black surface so the page no longer reads as a separate-colored area; kept the glass overlays. Removed the nested outline/background from the sidebar Settings control while retaining its surrounding group.
+- Added a compact chevron in the sidebar brand area. It calls the shared collapsed state; the arrow flips to indicate expand/collapse. Ctrl+B remains supported and now ignores text inputs, selects, and contenteditable areas. The initial collapsed state is unchanged.
+- Replaced Alfa Slab One with the locally bundled Black Ops One font for the joined `RootStrike` wordmark; retained white `Root`, red `Strike`, and the subtitle.
+- Verification: `npx tsc --noEmit` and `git diff --check` **passed**. Webpack production export was attempted but Windows OneDrive blocked file creation with `EPERM` at `frontend/.next/static/chunks/next/dist`; Linux packaging remains to be checked by GitHub Actions.

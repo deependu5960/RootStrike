@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-import "@fontsource/alfa-slab-one/latin-400.css";
+import "@fontsource/black-ops-one/latin-400.css";
 import "./global.css";
 import Sidebar from "../components/Sidebar";
 import { WorkspaceProvider } from "../components/workspace";

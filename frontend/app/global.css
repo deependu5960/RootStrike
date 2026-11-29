@@ -18,7 +18,7 @@
   --radius: 14px;
   --sidebar-w: 320px;
   --font: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --brand-font: 'Alfa Slab One', Georgia, serif;
+  --brand-font: 'Black Ops One', system-ui, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 }
 
@@ -707,7 +707,7 @@ body::before, body::after { display: none; }
 .toast { border-radius: 14px; border-color: rgba(190, 17, 24, 0.4); }
 .code-block, .md .table-wrap { border-radius: 14px; }
 
-/* ROOTSTRIKE branding: use the supplied emblem and Alfa Slab One wordmark. */
+/* ROOTSTRIKE branding: supplied emblem and joined Black Ops One wordmark. */
 .brand-mark {
   width: 64px; height: 64px; padding: 0; overflow: hidden; border-radius: 50%;
   background: #12070a; color: #fff;
@@ -715,7 +715,7 @@ body::before, body::after { display: none; }
 }
 .brand-mark img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .brand-text strong {
-  display: flex; gap: 0; font-family: var(--brand-font); font-size: 40px;
+  display: flex; gap: 0; font-family: var(--brand-font); font-size: 25px;
   font-weight: 400; line-height: 1.08; letter-spacing: -0.035em; white-space: nowrap;
 }
 .brand-text strong span { display: inline; margin: 0; font-size: inherit; line-height: inherit; letter-spacing: inherit; }
@@ -742,7 +742,7 @@ body::before, body::after { display: none; }
 
 @media (max-width: 860px) {
   .brand-mark { width: 56px; height: 56px; }
-  .brand-text strong { font-size: 34px; }
+  .brand-text strong { font-size: 22px; }
   .brand-text > span { font-size: 13px; }
 }
 
@@ -870,6 +870,28 @@ body::before, body::after { display: none; }
   .chat-view { margin-right: 4px; }
   .messages { padding: 14px 12px 4px; }
   .composer-wrap { padding: 8px 12px 10px; }
+}
+
+/* Unified shell surface and the ROOTSTRIKE sidebar collapse control. */
+.app-shell { background: #080809; }
+.main { background: #080809; }
+.sidebar { background: rgba(8, 8, 9, .88); border-right: 0; box-shadow: none; }
+.sidebar-toggle {
+  display: grid; place-items: center; flex: 0 0 26px; width: 26px; height: 26px;
+  margin-left: auto; border: 1px solid rgba(255, 255, 255, .1); border-radius: 50%;
+  color: #b8b8b8; background: rgba(255, 255, 255, .035);
+  transition: color .14s, background-color .14s, border-color .14s;
+}
+.sidebar-toggle:hover { color: #fff; border-color: rgba(255, 20, 41, .55); background: rgba(255, 20, 41, .12); }
+.sidebar-toggle svg { transition: transform .14s ease-out; }
+.app-shell[data-collapsed="true"] .sidebar-toggle { margin-left: 0; }
+.app-shell[data-collapsed="true"] .sidebar-toggle svg { transform: rotate(180deg); }
+.settings-link { border-color: transparent; background: transparent; box-shadow: none; }
+.settings-link:hover { background: rgba(255, 255, 255, .045); }
+.app-shell[data-collapsed="true"] .settings-link { border-color: transparent; background: transparent; }
+@media (max-width: 860px) {
+  .brand-text strong { font-size: 22px; }
+  .sidebar-toggle { flex-basis: 24px; width: 24px; height: 24px; }
 }
 
 /* Restore the earlier glass layout without divider rules. */
