@@ -93,3 +93,8 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 
 - Fixed the title-size override: the shared `.brand-text span` selector was shrinking the `Root` and `Strike` wordmark spans to 10.5px despite the parent title size. Wordmark spans now inherit the 40px desktop / 34px compact title sizing; the subtitle is separately sized at 15px / 13px. `RootStrike` remains joined with white `Root` and crimson `Strike`.
 - Verification: Next.js production static build and TypeScript checks **passed** on retry. The first build attempt hit a transient OneDrive `.next` directory `EPERM` during prerender; retry passed.
+
+## Editable code editor in chat (2026-11-29)
+
+- Fenced assistant code now renders in an editable multiline code editor surface with a language badge, line-number gutter, horizontal scrolling, and Tab indentation. Copy copies the edited source. The editor does not execute code or treat generated HTML as page markup.
+- Verification: TypeScript `npx tsc --noEmit` **passed**. A full Webpack production build completed successfully before the final Tab-key behavior was added. Later rebuilds compiled and passed TypeScript but failed during prerender/output cleanup with Windows OneDrive `EPERM` errors while unlinking `frontend/.next/server/app/_not-found.segments/_not-found`; the final Tab change is covered by the clean TypeScript check. Linux packaging remains to be checked by GitHub Actions after this commit.

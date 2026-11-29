@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useState } from "react";
+import { ReactNode, useRef, useState } from "react";
 
 import { Icon } from "./icons";
 
@@ -99,52 +99,47 @@ function withBreaks(text: string, key: string): ReactNode[] {
 }
 
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
-  const lines = code.split("\n");
+  const [value, setValue] = useState(code);
+  const gutter = useRef<HTMLDivElement>(null);
+  const lines = value.split("\n");
+  const language = lang.trim() || "text";
+  const lineCount = Math.max(lines.length, 8);
   return (
-    <div className="code-block" data-language={lang || "text"}>
+    <section className="code-block" data-language={language} aria-label={`${language} code editor`}>
       <div className="code-head">
-        <span>{lang || "text"}</span>
-        <CopyButton text={code} label="Copy code" />
+        <div className="code-file-tab"><span className="code-file-icon">‹›</span><strong>Code editor</strong><span className="code-language">{language}</span></div>
+        <CopyButton text={value} label="Copy code" />
       </div>
-      <pre aria-label={`${lang || "Text"} code example`}>
-        <code>{lines.map((line, index) => (
-          <span className="code-line" key={index}>
-            <span className="code-line-number" aria-hidden="true">{index + 1}</span>
-            <span className="code-line-content">{highlightCodeLine(line, lang)}</span>
-          </span>
-        ))}</code>
-      </pre>
-    </div>
+      <div className="code-editor-surface">
+        <div className="code-gutter" ref={gutter} aria-hidden="true">
+          {Array.from({ length: lineCount }, (_, index) => <span key={index}>{index + 1}</span>)}
+        </div>
+        <textarea
+          className="code-editor-input"
+          aria-label={`Editable ${language} source code`}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onScroll={(event) => { if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop; }}
+          onKeyDown={(event) => {
+            if (event.key !== "Tab") return;
+            event.preventDefault();
+            const input = event.currentTarget;
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const updated = `${value.slice(0, start)}  ${value.slice(end)}`;
+            setValue(updated);
+            requestAnimationFrame(() => input.setSelectionRange(start + 2, start + 2));
+          }}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          wrap="off"
+          rows={Math.min(Math.max(lines.length, 8), 18)}
+        />
+      </div>
+      <div className="code-editor-foot">Editable source <span>Copy copies your current edits</span></div>
+    </section>
   );
-}
-
-const HTML_LANGUAGES = new Set(["html", "xml", "svg", "jsx", "tsx"]);
-const CODE_TOKEN_RE = /(<!--.*?-->|<\/?[A-Za-z][^>]*>|\/\/.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|def|print|True|False|null|true|false|None|try|catch|throw)\b|\b\d+(?:\.\d+)?\b)/g;
-
-/** Colorize common tokens without parsing or injecting HTML from model output. */
-function highlightCodeLine(line: string, language: string): ReactNode[] {
-  const output: ReactNode[] = [];
-  const matcher = new RegExp(CODE_TOKEN_RE.source, "g");
-  let last = 0;
-  let index = 0;
-  let match: RegExpExecArray | null;
-  while ((match = matcher.exec(line))) {
-    if (match.index > last) output.push(line.slice(last, match.index));
-    const token = match[0];
-    const kind = HTML_LANGUAGES.has(language.toLowerCase()) && token.startsWith("<")
-      ? "tag"
-      : token.startsWith("//") || token.startsWith("<!--")
-        ? "comment"
-        : /^["'`]/.test(token)
-          ? "string"
-          : /^\d/.test(token)
-            ? "number"
-            : "keyword";
-    output.push(<span className={`code-token-${kind}`} key={index++}>{token}</span>);
-    last = matcher.lastIndex;
-  }
-  if (last < line.length) output.push(line.slice(last));
-  return output;
 }
 
 type Item = { indent: number; ordered: boolean; num: number; text: string; kids: Item[] };
@@ -179,7 +174,8 @@ const TABLE_SEP_RE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 const splitRow = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 
 export function Markdown({ text }: { text: string }) {
-  const lines = String(text ?? "").replace(/\r\n/g, "\n").split("\n");
+  const normalized = String(text ?? "").replace(/\r\n/g, "\n").replace(/\\(`{3,}|~{3,})/g, "$1");
+  const lines = normalized.split("\n");
   const blocks: ReactNode[] = [];
   const isTableStart = (idx: number) =>
     idx + 1 < lines.length && lines[idx].includes("|") && lines[idx + 1].includes("|") && TABLE_SEP_RE.test(lines[idx + 1]);
