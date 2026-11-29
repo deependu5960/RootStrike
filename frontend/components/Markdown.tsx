@@ -100,46 +100,116 @@ function withBreaks(text: string, key: string): ReactNode[] {
 
 function CodeBlock({ code, lang }: { code: string; lang: string }) {
   const [value, setValue] = useState(code);
+  const [editing, setEditing] = useState(false);
   const gutter = useRef<HTMLDivElement>(null);
   const lines = value.split("\n");
-  const language = lang.trim() || "text";
+  const language = lang.trim().toLowerCase() || "text";
   const lineCount = Math.max(lines.length, 8);
   return (
-    <section className="code-block" data-language={language} aria-label={`${language} code editor`}>
+    <section className="code-block" data-language={language} aria-label={`${language} code block`}>
       <div className="code-head">
-        <div className="code-file-tab"><span className="code-file-icon">‹›</span><strong>Code editor</strong><span className="code-language">{language}</span></div>
-        <CopyButton text={value} label="Copy code" />
-      </div>
-      <div className="code-editor-surface">
-        <div className="code-gutter" ref={gutter} aria-hidden="true">
-          {Array.from({ length: lineCount }, (_, index) => <span key={index}>{index + 1}</span>)}
+        <div className="code-file-tab"><span className="code-file-icon">‹›</span><span className="code-language">{language}</span></div>
+        <div className="code-actions">
+          <button className="code-edit-toggle" type="button" onClick={() => setEditing((current) => !current)}>{editing ? "Preview" : "Edit"}</button>
+          <CopyButton text={value} label="Copy code" />
         </div>
-        <textarea
-          className="code-editor-input"
-          aria-label={`Editable ${language} source code`}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onScroll={(event) => { if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop; }}
-          onKeyDown={(event) => {
-            if (event.key !== "Tab") return;
-            event.preventDefault();
-            const input = event.currentTarget;
-            const start = input.selectionStart;
-            const end = input.selectionEnd;
-            const updated = `${value.slice(0, start)}  ${value.slice(end)}`;
-            setValue(updated);
-            requestAnimationFrame(() => input.setSelectionRange(start + 2, start + 2));
-          }}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          wrap="off"
-          rows={Math.min(Math.max(lines.length, 8), 18)}
-        />
       </div>
-      <div className="code-editor-foot">Editable source <span>Copy copies your current edits</span></div>
+      {editing ? (
+        <div className="code-editor-surface">
+          <div className="code-gutter" ref={gutter} aria-hidden="true">
+            {Array.from({ length: lineCount }, (_, index) => <span key={index}>{index + 1}</span>)}
+          </div>
+          <textarea
+            className="code-editor-input"
+            aria-label={`Editable ${language} source code`}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            onScroll={(event) => { if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop; }}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab") return;
+              event.preventDefault();
+              const input = event.currentTarget;
+              const start = input.selectionStart;
+              const end = input.selectionEnd;
+              const updated = `${value.slice(0, start)}  ${value.slice(end)}`;
+              setValue(updated);
+              requestAnimationFrame(() => input.setSelectionRange(start + 2, start + 2));
+            }}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            wrap="off"
+            rows={Math.min(Math.max(lines.length, 8), 18)}
+          />
+        </div>
+      ) : (
+        <div className="code-preview" role="region" aria-label={`${language} source code`} tabIndex={0}>
+          <pre><code>{lines.map((line, index) => (
+            <span className="code-line" key={index}>
+              <span className="code-line-number" aria-hidden="true">{index + 1}</span>
+              <span className="code-line-content">{highlightCodeLine(line, language)}</span>
+            </span>
+          ))}</code></pre>
+        </div>
+      )}
     </section>
   );
+}
+
+const HTML_LANGUAGES = new Set(["html", "xml", "svg", "jsx", "tsx"]);
+const JS_LANGUAGES = new Set(["js", "javascript", "jsx", "ts", "typescript", "tsx", "json", "jsonc"]);
+const PYTHON_LANGUAGES = new Set(["py", "python"]);
+const CSS_LANGUAGES = new Set(["css", "scss", "less"]);
+const HTML_TOKEN = /(<!--.*?-->|<!doctype\b[^>]*>|<\/?[A-Za-z][\w:-]*|\/?>|[A-Za-z_$][\w$]*(?=\s*\()|\b(?:const|let|var|function|return|new|if|else|true|false|null)\b|[A-Za-z_:][\w:.-]*(?=\s*=)|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|&(?:#\d+|#x[\da-f]+|[\w]+);|[=(){};.])/gi;
+const JS_TOKEN = /(\/\/.*|\/\*.*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:const|let|var|function|return|if|else|for|while|class|new|import|from|export|default|async|await|try|catch|throw|typeof|instanceof|interface|type|extends|public|private|static|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b|\p{P})/gu;
+const PYTHON_TOKEN = /(#.*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:def|class|return|if|elif|else|for|while|in|import|from|as|with|try|except|finally|raise|async|await|True|False|None|and|or|not|pass|yield|lambda)\b|\b\d+(?:\.\d+)?\b|\p{P})/gu;
+const CSS_TOKEN = /(\/\*.*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|#[\da-f]{3,8}\b|@[\w-]+|[\w-]+(?=\s*:)|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|%)?|\b(?:important|inherit|initial|unset|none|auto|transparent|currentColor)\b|\p{P})/giu;
+
+/** Render code as inert React text and apply lightweight language-aware token colors. */
+function highlightCodeLine(line: string, language: string): ReactNode[] {
+  const html = HTML_LANGUAGES.has(language);
+  const python = PYTHON_LANGUAGES.has(language);
+  const javascript = JS_LANGUAGES.has(language);
+  const css = CSS_LANGUAGES.has(language);
+  if (!html && !python && !javascript && !css) return [line];
+
+  const matcher = new RegExp(html ? HTML_TOKEN.source : python ? PYTHON_TOKEN.source : css ? CSS_TOKEN.source : JS_TOKEN.source, html ? "gi" : css ? "giu" : "gu");
+  const output: ReactNode[] = [];
+  let last = 0;
+  let index = 0;
+  let match: RegExpExecArray | null;
+  while ((match = matcher.exec(line))) {
+    if (match.index > last) output.push(line.slice(last, match.index));
+    const token = match[0];
+    let kind: string;
+    if (html) {
+      if (token.startsWith("<!--") || /^<!doctype/i.test(token)) kind = "comment";
+      else if (token.startsWith("<") || token === ">" || token === "/>" || token === "</") kind = "tag";
+      else if (token.startsWith("&")) kind = "entity";
+      else if (/^["']/.test(token)) kind = "string";
+      else if (/^\p{P}$/u.test(token)) kind = "punctuation";
+      else if (/^[A-Za-z_$][\w$]*$/.test(token) && /^\s*\(/.test(line.slice(matcher.lastIndex))) kind = "function";
+      else if (/^(const|let|var|function|return|new|if|else|true|false|null)$/.test(token)) kind = "keyword";
+      else kind = "attribute";
+    } else if (css) {
+      if (token.startsWith("/*")) kind = "comment";
+      else if (/^["']/.test(token)) kind = "string";
+      else if (/^#[\da-f]/i.test(token) || /^\d/.test(token)) kind = "number";
+      else if (token.startsWith("@")) kind = "keyword";
+      else if (/^\w[\w-]*$/.test(token) && /^\s*:/.test(line.slice(matcher.lastIndex))) kind = "attribute";
+      else if (/^(important|inherit|initial|unset|none|auto|transparent|currentcolor)$/i.test(token)) kind = "literal";
+      else kind = "punctuation";
+    } else if (token.startsWith("//") || token.startsWith("/*") || (python && token.startsWith("#"))) kind = "comment";
+    else if (/^["'`]/.test(token)) kind = (language === "json" || language === "jsonc") && /^\s*:/.test(line.slice(matcher.lastIndex)) ? "property" : "string";
+    else if (/^\d/.test(token)) kind = "number";
+    else if (/^\p{P}$/u.test(token)) kind = "punctuation";
+    else if (/^(true|false|null|undefined|None|True|False)$/i.test(token)) kind = "literal";
+    else kind = "keyword";
+    output.push(<span className={`syntax-${kind}`} key={index++}>{token}</span>);
+    last = matcher.lastIndex;
+  }
+  if (last < line.length) output.push(line.slice(last));
+  return output;
 }
 
 type Item = { indent: number; ordered: boolean; num: number; text: string; kids: Item[] };

@@ -951,3 +951,45 @@ body::before, body::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .messages { scroll-behavior: auto; }
 }
+
+/* ChatGPT-style code header and syntax-highlighted source preview. */
+.code-actions { display: inline-flex; align-items: center; gap: 6px; }
+.code-edit-toggle {
+  min-height: 28px; padding: 4px 9px; border: 1px solid transparent; border-radius: 7px;
+  background: transparent; color: #aaa; font-size: 11px; line-height: 1;
+}
+.code-edit-toggle:hover { color: #f4f4f4; background: rgba(255, 255, 255, .055); border-color: rgba(255, 255, 255, .08); }
+.code-preview {
+  width: 100%; max-width: 100%; max-height: min(56dvh, 440px); overflow: auto;
+  overscroll-behavior: contain; scrollbar-gutter: stable; -webkit-overflow-scrolling: touch;
+  background: #08090c;
+}
+.code-preview pre { width: max-content; min-width: 100%; margin: 0; padding: 13px 0; overflow: visible; }
+.md .code-preview code {
+  display: block; width: max-content; min-width: 100%; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: #d4d4d4; font: 13px/1.7 var(--mono); white-space: pre;
+}
+.code-line { display: flex; width: max-content; min-width: 100%; min-height: 1.7em; white-space: pre; }
+.code-line-number {
+  position: sticky; left: 0; z-index: 1; flex: 0 0 48px; width: 48px; padding-right: 13px;
+  border-right: 1px solid rgba(255, 255, 255, .045); background: #08090c;
+  color: #60636e; text-align: right; user-select: none;
+}
+.code-line-content { display: inline-block; min-width: max-content; padding: 0 20px; color: #d4d4d4; }
+.syntax-tag { color: #e06c75; }
+.syntax-attribute { color: #e5c07b; }
+.syntax-string { color: #98c379; }
+.syntax-keyword { color: #c678dd; }
+.syntax-comment { color: #7f848e; font-style: italic; }
+.syntax-number, .syntax-literal { color: #d19a66; }
+.syntax-function { color: #61afef; }
+.syntax-property { color: #e06c75; }
+.syntax-entity { color: #56b6c2; }
+.syntax-punctuation { color: #abb2bf; }
+@media (max-width: 720px) {
+  .code-head { padding-inline: 10px; }
+  .code-preview { max-height: min(58dvh, 410px); }
+  .code-line-number { flex-basis: 38px; width: 38px; padding-right: 9px; }
+  .code-line-content { padding-inline: 11px; }
+  .md .code-preview code { font-size: 12px; }
+}

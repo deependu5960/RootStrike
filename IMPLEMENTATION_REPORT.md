@@ -116,3 +116,15 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Chat auto-scroll now targets the conversation scroller directly after message updates, coalesces rapid layout updates in one animation frame, and respects reduced-motion preferences. Added contained vertical overscroll and stable scrollbar spacing.
 - Constrained the code editor to the available message width and viewport height, retained horizontal source scrolling, improved narrow-screen gutter sizing, and allowed the editor header/footer to wrap without clipping. The gutter continues to follow editor vertical scrolling.
 - Verification: `git diff --check` **passed**. No test suite or production build was run for this CSS/scroll refinement.
+
+## ChatGPT-style syntax-highlighted code blocks (2026-11-29)
+
+- Code answers now open in a compact language-labeled preview with syntax colors, line numbers, and Copy. HTML/XML and embedded common HTML tokens, JavaScript/TypeScript, Python, CSS, and JSON receive lightweight highlighting. Source remains rendered as inert React text.
+- Added an Edit/Preview toggle so the full original answer is visible by default and can still be changed; Copy uses the current edited value. The preview keeps horizontal scrolling for long source lines and vertical scrolling for long files, with responsive gutter and controls.
+- Verification: `npx tsc --noEmit` and `git diff --check` **passed**. Webpack production build was attempted but stopped before compilation because OneDrive returned `EPERM` unlinking `frontend/.next/server/app/_not-found.segments/_not-found`.
+
+## Code block viewer polish (2026-11-29)
+
+- Changed the default code answer view to a compact ChatGPT-style language bar with syntax-colored source, line numbers, Copy, and Edit/Preview controls. The editor view remains available; editing does not replace or discard the model's original source until the user changes it.
+- Added language-aware colors for HTML/XML/JSX, JavaScript/TypeScript, CSS, Python, and JSON. Source stays inert text. Preview and edit surfaces remain responsive with independent horizontal and vertical scrolling for long code.
+- Verification: `npx tsc --noEmit` and `git diff --check` **passed** after the final code changes. The local Webpack build attempt was blocked before compilation by OneDrive `EPERM` unlinking `frontend/.next/server/app/_not-found.segments/_not-found`; GitHub Actions will build the pushed version.
