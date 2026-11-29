@@ -88,3 +88,8 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Updated the assistant Markdown renderer to recognize backtick and tilde fenced code blocks (including longer fences and blocks still streaming without a closing fence). Code blocks now show a language label, line numbers, basic syntax colors, horizontal scrolling, and a copy action that preserves the exact source. Model-provided HTML is rendered only as React text; it cannot execute in the chat.
 - Added extra vertical separation between the sidebar brand and New conversation button for both expanded and collapsed layouts.
 - Verification: `npm run build` in `frontend` **passed** twice, including TypeScript checks and static page generation. No provider API request was needed for this UI change.
+
+## ROOTSTRIKE wordmark size correction (2026-11-29)
+
+- Fixed the title-size override: the shared `.brand-text span` selector was shrinking the `Root` and `Strike` wordmark spans to 10.5px despite the parent title size. Wordmark spans now inherit the 40px desktop / 34px compact title sizing; the subtitle is separately sized at 15px / 13px. `RootStrike` remains joined with white `Root` and crimson `Strike`.
+- Verification: Next.js production static build and TypeScript checks **passed** on retry. The first build attempt hit a transient OneDrive `.next` directory `EPERM` during prerender; retry passed.
