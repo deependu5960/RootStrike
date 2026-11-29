@@ -79,4 +79,4 @@ Expected artifact name: `ROOTSTRIKE_0.1.0_amd64.deb` (with `.sha256`) from the *
 - Restored the circular ROOTSTRIKE logo beside assistant replies and the assistant typing indicator; no `RS` chip or welcome-area logo was added.
 - Increased the sidebar emblem and Alfa Slab One wordmark, kept the `Cyber Security Researcher` line, and removed controller status and version/footer content so only Settings remains in the sidebar bottom area.
 - Changed the palette to dark glass black with stronger crimson flame accents.
-- Verification: Next.js production static export **passed** on Windows. Linux package workflow triggered by this push is pending.
+- Verification: Next.js production static export **passed** on Windows. GitHub Actions run [46237853047](https://github.com/deependu5960/RootStrike/actions/runs/46237853047) for commit `4527d24` passed backend tests, Linux backend build, frontend export, Debian bundling, checksum generation, and artifact upload. It produced artifact `ROOTSTRIKE_0.1.0_amd64` (69,973,352 bytes).
